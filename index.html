@@ -324,7 +324,7 @@
         <div class="card">
             <div class="card-header">
                 <h1>⚡ Arbeitszeiterfassung Pro 
-                    <span class="version-badge" id="appVersionBadge">v3.3.2</span>
+                    <span class="version-badge" id="appVersionBadge">v3.3.4</span>
                     <span class="security-badge">🔒 Erweiterter PDF-Export</span>
                 </h1>
                 <p>Sekundengenaue Zeiterfassung | Chronologische Sortierung | PDF-Einzelauswertungen</p>
@@ -381,6 +381,7 @@
                         <div class="form-group"><label>Pausenzeit</label><select id="pauseMinutesSelect"><option value="15">15 Minuten</option><option value="30">30 Minuten</option><option value="45">45 Minuten</option><option value="60">60 Minuten</option><option value="individual">Individuell</option></select></div>
                         <div class="form-group"><label>Individuelle Minuten</label><input type="number" id="individualPauseMinutes" min="0" max="240" value="30" /></div>
                     </div>
+                    <small style="display:block;margin-top:8px;color:#425466;">Im gesetzlichen Modus gelten mindestens 30 Minuten ab 6 Stunden und 45 Minuten ab 9 Stunden. Eine längere gewählte Pause wird berücksichtigt. Gespeicherte 0,50-h-Pausen ohne protokollierte Pausenzeiten werden einmalig auf 0,75 h umgestellt; die Nettozeit sinkt je Eintrag um 0,25 h.</small>
                     <div style="margin-top: 10px;"><strong>⚙️ Modus:</strong> <span id="pauseModeDisplay">🔄 Automatisch</span> <button id="togglePauseMode" style="margin-left: 10px; padding: 4px 8px; background: #6c5ce7; color: white; border: none; border-radius: 5px; cursor: pointer;">Umschalten</button></div>
                 </div>
                 
@@ -414,10 +415,10 @@
                     <div class="stat-card"><h4>Krank</h4><div class="value" id="sickDays">0</div></div>
                     <div class="stat-card"><h4>Monatliche Sollarbeitszeit</h4><div class="value" id="monthlyTargetHours">151.6 h</div></div>
                     <div class="stat-card"><h4>Verbleibende Arbeitszeit</h4><div class="value" id="remainingHours">0 h</div></div>
-                    <div class="stat-card"><h4>Monatliche Überstunden <button type="button" class="action-btn edit-balance-btn" data-field="monthlyOvertime" aria-label="Monatliche Überstunden bearbeiten">✏️</button></h4><div class="value" id="monthlyOvertime">0 h</div></div>
-                    <div class="stat-card"><h4>Monatliche Minusstunden <button type="button" class="action-btn edit-balance-btn" data-field="monthlyUndertime" aria-label="Monatliche Minusstunden bearbeiten">✏️</button></h4><div class="value" id="monthlyUndertime">0 h</div></div>
+                    <div class="stat-card"><h4><span id="monthlyOvertimeTitle">Monatliche Überstunden</span> <button type="button" class="action-btn edit-balance-btn" data-field="monthlyOvertime" aria-label="Monatliche Überstunden bearbeiten">✏️</button></h4><div class="value" id="monthlyOvertime">0 h</div></div>
+                    <div class="stat-card"><h4><span id="monthlyUndertimeTitle">Monatliche Minusstunden</span> <button type="button" class="action-btn edit-balance-btn" data-field="monthlyUndertime" aria-label="Monatliche Minusstunden bearbeiten">✏️</button></h4><div class="value" id="monthlyUndertime">0 h</div></div>
                     <div class="stat-card"><h4>Übertrag aus dem Vormonat <button type="button" class="action-btn edit-balance-btn" data-field="previousMonthCarry" aria-label="Übertrag bearbeiten">✏️</button></h4><div class="value" id="previousMonthCarry">0 h</div></div>
-                    <div class="stat-card"><h4>Gesamtes Überstundenkonto <button type="button" class="action-btn edit-balance-btn" data-field="totalOvertimeAccount" aria-label="Gesamtes Konto bearbeiten">✏️</button></h4><div class="value" id="totalOvertimeAccount">0 h</div></div>
+                    <div class="stat-card"><h4>Abgeschlossenes Überstundenkonto <button type="button" class="action-btn edit-balance-btn" data-field="totalOvertimeAccount" aria-label="Gesamtes Konto bearbeiten">✏️</button></h4><div class="value" id="totalOvertimeAccount">0 h</div></div>
                     <div class="stat-card"><h4>Angerechnete Abwesenheitsstunden</h4><div class="value" id="absenceHours">0 h</div></div>
                 </div>
                 
@@ -603,9 +604,10 @@
         (function() {
             // ==================== VERSION & SPEICHER ====================
             const STORAGE_KEY = 'workHistory_pro_v5';
-            const APP_VERSION = "3.3.2";
+            const APP_VERSION = "3.3.4";
             const SETTINGS_KEY = 'workSettings_pro_v33';
             const ARCHIVE_KEY = 'workArchive_pro_v33';
+            const PAUSE45_MIGRATION_KEY = 'pause45HistoryMigration_v1';
             
             // ==================== GLOBALE VARIABLEN ====================
             let workHistory = [];
@@ -778,6 +780,101 @@
                     return false;
                 }
             }
+
+            function migrateSavedPausesTo45Minutes() {
+                if (localStorage.getItem(PAUSE45_MIGRATION_KEY)) return;
+
+                const originalHistory = workHistory;
+                const originalHistoryStorage = localStorage.getItem(STORAGE_KEY);
+                const originalArchiveStorage = localStorage.getItem(ARCHIVE_KEY);
+                const originalMigrationStorage = localStorage.getItem(PAUSE45_MIGRATION_KEY);
+                const migratedById = new Map();
+                const migratedIds = new Set();
+                const skippedRecordedPauseIds = new Set();
+                let updatedCount = 0;
+                let skippedRecordedPausesWithoutId = 0;
+
+                function migrateEntry(entry) {
+                    const pause = Number(entry && entry.pause);
+                    if (!entry || entry.type !== 'work' || !Number.isFinite(pause) || Math.abs(pause - 0.5) >= 0.005) return null;
+                    if (Array.isArray(entry.pauseSegments) && entry.pauseSegments.length > 0) {
+                        if (entry.id !== undefined && entry.id !== null) skippedRecordedPauseIds.add(String(entry.id));
+                        else skippedRecordedPausesWithoutId++;
+                        return null;
+                    }
+                    const oldNet = Number(entry.netto);
+                    if (!Number.isFinite(oldNet)) return null;
+                    const migratedNet = Math.max(0, oldNet - 0.25).toFixed(2);
+                    const updated = { ...entry, pause: '0.75', netto: migratedNet };
+                    if (Object.prototype.hasOwnProperty.call(entry, 'hours')) updated.hours = migratedNet;
+                    if (entry.id !== undefined && entry.id !== null) migratedById.set(String(entry.id), updated);
+                    return updated;
+                }
+
+                try {
+                    const updatedHistory = workHistory.map(entry => {
+                        const updated = migrateEntry(entry);
+                        if (!updated) return entry;
+                        if (entry.id !== undefined && entry.id !== null) migratedIds.add(String(entry.id));
+                        else updatedCount++;
+                        return updated;
+                    });
+                    updatedCount += migratedIds.size;
+
+                    const archive = JSON.parse(originalArchiveStorage || '{}');
+                    const archiveHasEntries = Object.values(archive).some(monthEntries => Array.isArray(monthEntries) && monthEntries.length > 0);
+                    if (workHistory.length === 0 && !archiveHasEntries) return;
+                    for (const monthEntries of Object.values(archive)) {
+                        if (!Array.isArray(monthEntries)) continue;
+                        for (let index = 0; index < monthEntries.length; index++) {
+                            const entry = monthEntries[index];
+                            const id = entry && entry.id !== undefined && entry.id !== null ? String(entry.id) : null;
+                            if (id && migratedById.has(id)) {
+                                monthEntries[index] = migratedById.get(id);
+                            } else {
+                                const updated = migrateEntry(entry);
+                                if (updated) {
+                                    monthEntries[index] = updated;
+                                    if (!id || !migratedIds.has(id)) updatedCount++;
+                                    if (id) migratedIds.add(id);
+                                }
+                            }
+                        }
+                    }
+
+                    const skippedRecordedPauses = skippedRecordedPauseIds.size + skippedRecordedPausesWithoutId;
+                    if (updatedCount === 0 && skippedRecordedPauses === 0) {
+                        localStorage.setItem(PAUSE45_MIGRATION_KEY, JSON.stringify({ completedAt: new Date().toISOString(), updatedCount: 0 }));
+                        return;
+                    }
+                    if (updatedHistory.length > 0) localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedHistory));
+                    localStorage.setItem(ARCHIVE_KEY, JSON.stringify(archive));
+                    localStorage.setItem(PAUSE45_MIGRATION_KEY, JSON.stringify({
+                        completedAt: new Date().toISOString(),
+                        updatedCount,
+                        skippedRecordedPauses
+                    }));
+                    workHistory = updatedHistory;
+                    if (updatedCount > 0) {
+                        const skippedText = skippedRecordedPauses ? ` ${skippedRecordedPauses} Einträge mit protokollierten Pausenzeiten blieben unverändert.` : '';
+                        showToast(`${updatedCount} gespeicherte Pausen von 0,50 h auf 0,75 h angepasst; Netto je Eintrag −0,25 h.${skippedText}`, 7000);
+                    }
+                } catch (error) {
+                    workHistory = originalHistory;
+                    try {
+                        if (originalHistoryStorage === null) localStorage.removeItem(STORAGE_KEY);
+                        else localStorage.setItem(STORAGE_KEY, originalHistoryStorage);
+                        if (originalArchiveStorage === null) localStorage.removeItem(ARCHIVE_KEY);
+                        else localStorage.setItem(ARCHIVE_KEY, originalArchiveStorage);
+                        if (originalMigrationStorage === null) localStorage.removeItem(PAUSE45_MIGRATION_KEY);
+                        else localStorage.setItem(PAUSE45_MIGRATION_KEY, originalMigrationStorage);
+                    } catch (restoreError) {
+                        console.error('Fehler beim Wiederherstellen der Daten nach der Pausenumstellung:', restoreError);
+                    }
+                    console.error('Gespeicherte Pausen konnten nicht umgestellt werden:', error);
+                    showToast('Die gespeicherten Pausen konnten nicht umgestellt werden. Vorhandene Daten wurden wiederhergestellt.', 6000);
+                }
+            }
             
             // ==================== HELFER ====================
             function escapeHtml(str) {
@@ -793,16 +890,15 @@
             function calculateAutoPause(grossHours) {
                 if (settings.pauseRule === 'manual') return 0;
                 if (settings.pauseRule === 'individual') return (Number(settings.individualPauseMinutes) || 0) / 60;
+                const configuredMinutes = settings.pauseMinutes === 'individual'
+                    ? (Number(settings.individualPauseMinutes) || 0)
+                    : (Number(settings.pauseMinutes) || 30);
                 if (settings.pauseRule === 'company') {
                     const threshold = Number(settings.companyPauseThreshold) || 7;
-                    const minutes = settings.pauseMinutes === 'individual'
-                        ? (Number(settings.individualPauseMinutes) || 0)
-                        : (Number(settings.pauseMinutes) || 45);
-                    return grossHours >= threshold ? minutes / 60 : 0;
+                    return grossHours >= threshold ? configuredMinutes / 60 : 0;
                 }
-                if (grossHours >= 9) return 45 / 60;
-                if (grossHours >= 6) return 30 / 60;
-                return 0;
+                const legalMinimumMinutes = grossHours >= 9 ? 45 : grossHours >= 6 ? 30 : 0;
+                return Math.max(configuredMinutes, legalMinimumMinutes) / 60;
             }
             
             function vibrate() { if (navigator.vibrate) navigator.vibrate(500); }
@@ -1138,7 +1234,7 @@
                         <table style="width:100%;margin-top:30px;border-collapse:collapse;font-size:11px;">
                             <tr><td style="height:45px;border-bottom:1px solid #333;width:45%;"><strong>Unterschrift Arbeitnehmer</strong></td><td style="width:10%;"></td><td style="border-bottom:1px solid #333;width:45%;"><strong>Unterschrift Arbeitgeber</strong></td></tr>
                         </table>
-                        <p style="font-size:9px;color:#666;">Erstellt am ${new Date().toLocaleString('de-DE')} mit Arbeitszeiterfassung Pro v3.3.2</p>
+                        <p style="font-size:9px;color:#666;">Erstellt am ${new Date().toLocaleString('de-DE')} mit Arbeitszeiterfassung Pro v3.3.4</p>
                     </div>`;
             }
             
@@ -1210,6 +1306,9 @@
 
                 let previousCarry = Number(settings.startingBalance) || 0;
                 const selectedKey = new Date(currentCalendarYear, currentCalendarMonth, 1);
+                const now = new Date();
+                const currentMonthKey = new Date(now.getFullYear(), now.getMonth(), 1);
+                const selectedMonthIsClosed = selectedKey < currentMonthKey;
                 const earliestEntry = workHistory
                     .map(entry => parseDEDateString(entry.date))
                     .filter(date => !Number.isNaN(date.getTime()))
@@ -1220,7 +1319,7 @@
                     if (!Number.isNaN(configuredStart.getTime())) trackingStart = new Date(configuredStart.getFullYear(), configuredStart.getMonth(), 1);
                 }
                 if (trackingStart) {
-                    for (let month = new Date(trackingStart); month < selectedKey; month.setMonth(month.getMonth() + 1)) {
+                    for (let month = new Date(trackingStart); month < selectedKey && month < currentMonthKey; month.setMonth(month.getMonth() + 1)) {
                         const y = month.getFullYear();
                         const m = month.getMonth();
                         const entries = workHistory.filter(entry => {
@@ -1239,7 +1338,8 @@
                 const corrections = Array.isArray(settings.balanceCorrections) ? settings.balanceCorrections : [];
                 for (const correction of corrections) {
                     const correctionDate = parseDEDateString(correction.date);
-                    if (!Number.isNaN(correctionDate.getTime()) && correctionDate < selectedKey) {
+                    if (!Number.isNaN(correctionDate.getTime()) && correctionDate < selectedKey &&
+                        (selectedMonthIsClosed || correctionDate < currentMonthKey)) {
                         previousCarry += Number(correction.amount) || 0;
                     }
                 }
@@ -1248,7 +1348,9 @@
                  * automatic minusstunden, and only correction entries affect the manual konto.
                  */
                 document.getElementById('previousMonthCarry').textContent = previousCarry.toFixed(2) + ' h';
-                document.getElementById('totalOvertimeAccount').textContent = (previousCarry + monthlyBalance).toFixed(2) + ' h';
+                 document.getElementById('totalOvertimeAccount').textContent = (previousCarry + (selectedMonthIsClosed ? monthlyBalance : 0)).toFixed(2) + ' h';
+                 document.getElementById('monthlyOvertimeTitle').textContent = selectedMonthIsClosed ? 'Monatliche Überstunden' : 'Monatliche Überstunden (vorläufig)';
+                 document.getElementById('monthlyUndertimeTitle').textContent = selectedMonthIsClosed ? 'Monatliche Minusstunden' : 'Monatliche Minusstunden (vorläufig)';
                 /*
                  * The loop above is bounded by actual tracking data or the configured start date.
                  * It never subtracts a full monthly target for months without saved entries.
@@ -2146,7 +2248,7 @@
                 saveData();
                 document.getElementById('pauseModeDisplay').innerHTML = autoPauseMode ? '🔄 Automatisch' : '👆 Manuell';
                 updateTimeDisplay();
-                showToast("Pausenregel gespeichert", 2000);
+                showToast("Pausenregel gespeichert; gilt für laufende und neue Erfassungen.", 3000);
             }
 
             function setMonthlyTargetModel(model, individualValue) {
@@ -2412,6 +2514,7 @@
             
             // ==================== INIT ====================
             loadData();
+            migrateSavedPausesTo45Minutes();
             document.getElementById('pauseRuleSelect').value = settings.pauseRule || 'legal';
             document.getElementById('companyPauseThreshold').value = String(settings.companyPauseThreshold || 7);
             document.getElementById('pauseMinutesSelect').value = String(settings.pauseMinutes || 30);
