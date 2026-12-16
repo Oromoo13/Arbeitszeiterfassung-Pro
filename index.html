@@ -1,1 +1,2368 @@
+<!DOCTYPE html> html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, viewport-fit=cover">
+    <meta name="theme-color" content="#1a73e8">
+    <title>Arbeitszeiterfassung Pro - Erweiterte Version</title>
+    <style>
+        :root {
+            --primary: #1a73e8;
+            --secondary: #5f6368;
+            --success: #34a853;
+            --warning: #fbbc04;
+            --danger: #ea4335;
+            --info: #4285f4;
+            --pause-color: #3498db;
+            --light: #f8f9fa;
+            --dark: #202124;
+            --border: #dadce0;
+            --vacation: #9b59b6;
+            --sick: #e67e22;
+            --holiday: #27ae60;
+            --absent: #95a5a6;
+            --backup: #6c5ce7;
+        }
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+        
+        body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 20px; min-height: 100vh; }
+        .container { max-width: 1400px; margin: 0 auto; }
+        
+        .card { background: white; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); overflow: hidden; margin-bottom: 20px; }
+        .card-header { background: linear-gradient(135deg, var(--primary), var(--info)); color: white; padding: 20px; }
+        .card-header h1 { font-size: 1.5rem; margin-bottom: 5px; }
+        .card-header p { opacity: 0.9; font-size: 0.9rem; }
+        .card-body { padding: 20px; }
+        
+        .version-badge { background: rgba(255,255,255,0.2); padding: 4px 10px; border-radius: 20px; font-size: 0.7rem; display: inline-block; margin-left: 10px; }
+        .security-badge { background: #2ecc71; color: white; padding: 5px 10px; border-radius: 20px; font-size: 0.7rem; display: inline-block; margin-left: 10px; }
+        
+        /* Verbesserter Kalender */
+        .calendar-container {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        .calendar-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            background: var(--primary);
+            color: white;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .calendar-nav { display: flex; gap: 10px; }
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; padding: 10px; }
+        .calendar-weekday { text-align: center; font-weight: bold; padding: 10px; background: var(--light); border-radius: 8px; font-size: 0.8rem; }
+        .calendar-day {
+            text-align: center;
+            padding: 10px 5px;
+            background: white;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            min-height: 80px;
+            border: 1px solid var(--border);
+            position: relative;
+        }
+        .calendar-day:hover { background: var(--light); transform: scale(1.02); box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .calendar-day.today { background: var(--warning); border: 2px solid var(--primary); }
+        .calendar-day.has-work { background: #e8f5e9; }
+        .calendar-day .day-number { font-weight: bold; font-size: 1.1rem; }
+        .calendar-day .day-hours { font-size: 0.7rem; color: var(--success); margin-top: 4px; font-weight: bold; }
+        .calendar-day .day-icons { font-size: 0.9rem; margin-top: 4px; }
+        .calendar-day .day-pause { font-size: 0.6rem; color: var(--pause-color); }
+        .calendar-day.other-month { opacity: 0.4; background: #f5f5f5; }
+        
+        /* PDF Export Buttons */
+        .pdf-export-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+            padding: 10px;
+            background: var(--light);
+            border-radius: 10px;
+        }
+        .pdf-btn {
+            padding: 8px 15px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .pdf-btn:hover { transform: translateY(-2px); opacity: 0.9; }
+        .pdf-btn.pdf-month { background: var(--success); }
+        .pdf-btn.pdf-week { background: var(--info); }
+        .pdf-btn.pdf-year { background: var(--vacation); }
+        .pdf-btn.pdf-custom { background: var(--backup); }
+        
+        .status-section { text-align: center; padding: 20px; background: var(--light); border-radius: 10px; margin-bottom: 20px; }
+        .status-indicator { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; animation: statusPulse 1s infinite; }
+        @keyframes statusPulse { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0.5; transform: scale(1.2); } }
+        .status-working .status-indicator { background: var(--success); box-shadow: 0 0 10px var(--success); }
+        .status-pause .status-indicator { background: var(--pause-color); box-shadow: 0 0 10px var(--pause-color); }
+        
+        .current-time { font-size: 2.5rem; font-weight: 700; margin: 15px 0; font-family: monospace; }
+        
+        .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; justify-content: center; }
+        .tool-btn { padding: 10px 15px; background: var(--backup); color: white; border: none; border-radius: 10px; cursor: pointer; font-size: 0.85rem; transition: all 0.2s; }
+        .tool-btn:hover { transform: translateY(-2px); opacity: 0.9; }
+        .tool-btn.danger { background: var(--danger); }
+        
+        .time-detail { display: flex; justify-content: space-between; gap: 15px; flex-wrap: wrap; margin-bottom: 20px; }
+        .time-box { flex: 1; background: var(--light); padding: 12px; border-radius: 10px; text-align: center; }
+        .time-box .label { font-size: 0.7rem; color: var(--secondary); }
+        .time-box .value { font-size: 1.2rem; font-weight: 700; font-family: monospace; }
+        .time-box.work .value { color: var(--success); }
+        .time-box.pause .value { color: var(--pause-color); }
+        .time-box.net .value { color: var(--primary); }
+        
+        .button-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 20px; }
+        .btn { padding: 12px 16px; border: none; border-radius: 10px; font-weight: 600; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .btn:active { transform: scale(0.97); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-primary { background: var(--success); color: white; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-pause { background: var(--pause-color); color: white; }
+        .btn-resume { background: var(--warning); color: var(--dark); }
+        .btn-vacation { background: var(--vacation); color: white; }
+        .btn-sick { background: var(--sick); color: white; }
+        .btn-holiday { background: var(--holiday); color: white; }
+        .btn-absent { background: var(--absent); color: white; }
+        .btn-secondary { background: var(--secondary); color: white; }
+        
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 20px; }
+        .stat-card { background: var(--light); padding: 10px; border-radius: 10px; text-align: center; }
+        .stat-card h4 { font-size: 0.7rem; color: var(--secondary); margin-bottom: 5px; }
+        .stat-card .value { font-size: 1.2rem; font-weight: 700; color: var(--primary); }
+        
+        .pause-timer-box { background: var(--pause-color); color: white; padding: 15px; border-radius: 10px; text-align: center; margin-bottom: 20px; }
+        .pause-timer-box .time { font-size: 2rem; font-weight: 700; font-family: monospace; }
+        
+        .table-wrapper { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 10px; text-align: left; border-bottom: 1px solid var(--border); }
+        th { background: var(--light); font-weight: 600; }
+        
+        .type-badge { padding: 4px 10px; border-radius: 20px; font-size: 0.7rem; font-weight: 600; display: inline-block; }
+        .type-work { background: #e6f4ea; color: var(--success); }
+        .type-vacation { background: #f3e5f5; color: var(--vacation); }
+        .type-sick { background: #fff3e0; color: var(--sick); }
+        .type-holiday { background: #e8f5e9; color: var(--holiday); }
+        .type-absent { background: #f5f5f5; color: var(--absent); }
+        
+        .action-btn { background: none; border: none; cursor: pointer; padding: 5px 8px; margin: 0 2px; border-radius: 5px; font-size: 0.8rem; }
+        .action-btn:hover { background: var(--light); }
+        
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 15px; }
+        .form-group { display: flex; flex-direction: column; gap: 5px; }
+        .form-group label { font-size: 0.7rem; font-weight: 600; color: var(--secondary); }
+        .form-group input, .form-group select { padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.9rem; }
+        
+        @media (max-width: 768px) {
+            body { padding: 10px; }
+            .current-time { font-size: 1.8rem; }
+            .btn { padding: 10px; font-size: 0.8rem; }
+            .calendar-day { min-height: 60px; padding: 5px; }
+            .calendar-day .day-number { font-size: 0.9rem; }
+        }
+        
+        .privacy-note { font-size: 0.7rem; color: var(--secondary); text-align: center; margin-top: 15px; padding-top: 15px; border-top: 1px solid var(--border); }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-content { background: white; border-radius: 15px; padding: 20px; max-width: 500px; width: 90%; max-height: 80vh; overflow-y: auto; }
+        .monthly-model-btn { border: 2px solid transparent; }
+        .monthly-model-btn.active { background: var(--primary) !important; border-color: #1557b0; box-shadow: 0 4px 12px rgba(26,115,232,0.35); }
+        
+        .toast-notification {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--dark);
+            color: white;
+            padding: 12px 20px;
+            border-radius: 30px;
+            z-index: 2000;
+            animation: slideUp 0.3s ease-out;
+        }
+        @keyframes slideUp {
+            from { transform: translateX(-50%) translateY(100px); opacity: 0; }
+            to { transform: translateX(-50%) translateY(0); opacity: 1; }
+        }
+        
+        /* NEU: Entwickler-Footer */
+        .developer-footer {
+            text-align: center;
+            padding: 20px;
+            background: linear-gradient(135deg, #2c3e50, #1a1a2e);
+            color: white;
+            border-radius: 15px;
+            margin-top: 20px;
+        }
+        .developer-footer h3 {
+            font-size: 1rem;
+            margin-bottom: 8px;
+            color: #f1c40f;
+        }
+        .developer-footer p {
+            font-size: 0.8rem;
+            margin: 5px 0;
+            opacity: 0.9;
+        }
+        .developer-footer .certificates {
+            font-size: 0.7rem;
+            margin-top: 8px;
+            color: #bdc3c7;
+        }
+        .developer-footer .highlight {
+            color: #f1c40f;
+            font-weight: bold;
+        }
+        
+        /* Druckoptimierung für PDF */
+        @media print {
+            .toolbar, .button-grid, .pdf-export-group, .modal, .action-btn, .edit-btn, .delete-btn, .calendar-nav, .pdf-btn, .btn, .tool-btn, .developer-footer {
+                display: none !important;
+            }
+            body { background: white; padding: 0; margin: 0; }
+            .card { box-shadow: none; margin: 0; border: 1px solid #ddd; }
+            .calendar-day { break-inside: avoid; }
+            table { break-inside: avoid; }
+            #detailedReportTable { table-layout: fixed; break-inside: auto; }
+            #detailedReportTable thead { display: table-header-group; }
+            #detailedReportTable tr { break-inside: avoid; page-break-inside: avoid; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <div class="card-header">
+                <h1>⚡ Arbeitszeiterfassung Pro 
+                    <span class="version-badge" id="appVersionBadge">v3.3.2</span>
+                    <span class="security-badge">🔒 Erweiterter PDF-Export</span>
+                </h1>
+                <p>Sekundengenaue Zeiterfassung | Chronologische Sortierung | PDF-Einzelauswertungen</p>
+            </div>
+            <div class="card-body">
+                <!-- PDF Export Gruppe -->
+                <div class="pdf-export-group">
+                    <span style="font-weight: bold;">📄 PDF Export:</span>
+                    <button class="pdf-btn pdf-month" id="exportMonthPDF">📅 Monatsbericht</button>
+                    <button class="pdf-btn pdf-week" id="exportWeekPDF">📆 Wochenbericht</button>
+                    <button class="pdf-btn pdf-year" id="exportYearPDF">📊 Jahresbericht</button>
+                    <button class="pdf-btn pdf-custom" id="exportCustomPDF">⚙️ Benutzerdefiniert</button>
+                    <button class="pdf-btn" id="exportFullPDF" style="background: var(--primary);">📑 Komplettbericht</button>
+                </div>
+                
+                <!-- Benutzerdefinierter Zeitraum -->
+                <div id="customDateRange" style="display: none; background: var(--light); padding: 15px; border-radius: 10px; margin-bottom: 20px;">
+                    <h4>Benutzerdefinierter Zeitraum</h4>
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px;">
+                        <input type="date" id="startDate" />
+                        <span>bis</span>
+                        <input type="date" id="endDate" />
+                        <button id="applyCustomRange" class="btn btn-primary" style="background: var(--primary);">PDF erstellen</button>
+                    </div>
+                </div>
+                
+                <div class="toolbar">
+                    <button class="tool-btn" id="backupBtn">💾 Backup</button>
+                    <button class="tool-btn" id="restoreBackupBtn">🔄 Wiederherstellen</button>
+                    <button class="tool-btn" id="exportDataBtn">📤 Daten exportieren</button>
+                    <button class="tool-btn" id="importDataBtn">📥 Daten importieren</button>
+                    <button class="tool-btn" id="yearlyCleanupBtn" style="background: var(--danger);">📅 Jahres-Cleanup</button>
+                    <button class="tool-btn" id="sortDataBtn" style="background: var(--success);">🔄 Chronologisch sortieren</button>
+                    <button class="tool-btn" id="settingsBtn">⚙️ Einstellungen</button>
+                </div>
+                
+                <div class="status-section" id="statusSection">
+                    <div id="statusText"><span class="status-indicator"></span> Bereit zum Start</div>
+                    <div class="current-time" id="currentTime">--:--:--</div>
+                </div>
+                
+                <div class="time-detail">
+                    <div class="time-box work"><div class="label">⏱️ Brutto</div><div class="value" id="grossTime">0:00:00</div></div>
+                    <div class="time-box pause"><div class="label">⏸ Pause</div><div class="value" id="pauseTotalTime">0:00:00</div></div>
+                    <div class="time-box net"><div class="label">✅ Netto</div><div class="value" id="netTime">0:00:00</div></div>
+                </div>
+                
+                <div style="background: linear-gradient(135deg, #e3f2fd, #bbdef5); border-radius: 12px; padding: 15px; margin-bottom: 20px;">
+                    <h3>⏸ Automatische Pausenregeln</h3>
+                    <div><span style="display: inline-block; padding: 4px 8px; background: #fff3e0; border-radius: 20px; margin: 4px;">📋 6+ Stunden → 30 Min Pause</span><span style="display: inline-block; padding: 4px 8px; background: #ffebee; border-radius: 20px; margin: 4px;">📋 9+ Stunden → 45 Min Pause</span></div>
+                    <div class="form-grid" style="margin-top: 10px;">
+                        <div class="form-group"><label>Pausenmodell</label><select id="pauseRuleSelect"><option value="legal">Gesetzliche automatische Pause</option><option value="company">Betriebliche automatische Pause</option><option value="manual">Manuelle Pause</option><option value="individual">Individuelle Pausenzeit</option></select></div>
+                        <div class="form-group"><label>Betriebliche Mindestzeit</label><select id="companyPauseThreshold"><option value="6">Ab 6 Stunden</option><option value="7">Ab 7 Stunden</option><option value="9">Ab 9 Stunden</option></select></div>
+                        <div class="form-group"><label>Pausenzeit</label><select id="pauseMinutesSelect"><option value="15">15 Minuten</option><option value="30">30 Minuten</option><option value="45">45 Minuten</option><option value="60">60 Minuten</option><option value="individual">Individuell</option></select></div>
+                        <div class="form-group"><label>Individuelle Minuten</label><input type="number" id="individualPauseMinutes" min="0" max="240" value="30" /></div>
+                    </div>
+                    <div style="margin-top: 10px;"><strong>⚙️ Modus:</strong> <span id="pauseModeDisplay">🔄 Automatisch</span> <button id="togglePauseMode" style="margin-left: 10px; padding: 4px 8px; background: #6c5ce7; color: white; border: none; border-radius: 5px; cursor: pointer;">Umschalten</button></div>
+                </div>
+                
+                <div id="pauseTimerDisplay" class="pause-timer-box" style="display: none;">
+                    <div>⏸ PAUSE LÄUFT</div>
+                    <div class="time" id="pauseTimer">00:00:00</div>
+                    <button class="btn btn-resume" id="resumeWorkBtn">▶ Arbeit fortsetzen</button>
+                </div>
+                
+                <div class="button-grid">
+                    <button class="btn btn-primary" id="startBtn">▶ Arbeit starten</button>
+                    <button class="btn btn-pause" id="pauseBtn" disabled>⏸ Manuelle Pause</button>
+                    <button class="btn btn-danger" id="stopBtn" disabled>⏹ Feierabend</button>
+                    <button class="btn btn-secondary" id="resetBtn" disabled>🔄 Timer reset</button>
+                </div>
+                
+                <div class="button-grid">
+                    <button class="btn btn-vacation" id="vacationBtn">🏖 Urlaub</button>
+                    <button class="btn btn-sick" id="sickBtn">🤒 Krank</button>
+                    <button class="btn btn-holiday" id="holidayBtn">🎉 Feiertag</button>
+                    <button class="btn btn-absent" id="absentBtn">❌ Fehltag</button>
+                </div>
+                
+                <div class="stats-grid">
+                    <div class="stat-card"><h4>Heute Netto</h4><div class="value" id="todayHours">0 h</div></div>
+                    <div class="stat-card"><h4>Heute Pause</h4><div class="value" id="todayPauseHours">0 h</div></div>
+                    <div class="stat-card"><h4>Diese Woche</h4><div class="value" id="weekHours">0 h</div></div>
+                    <div class="stat-card"><h4>Dieser Monat</h4><div class="value" id="monthHours">0 h</div></div>
+                    <div class="stat-card"><h4>Monatsziel</h4><div class="value" id="monthTarget">160 h</div></div>
+                    <div class="stat-card"><h4>Urlaub</h4><div class="value" id="vacationDays">0</div></div>
+                    <div class="stat-card"><h4>Krank</h4><div class="value" id="sickDays">0</div></div>
+                    <div class="stat-card"><h4>Monatliche Sollarbeitszeit</h4><div class="value" id="monthlyTargetHours">151.6 h</div></div>
+                    <div class="stat-card"><h4>Verbleibende Arbeitszeit</h4><div class="value" id="remainingHours">0 h</div></div>
+                    <div class="stat-card"><h4>Monatliche Überstunden <button type="button" class="action-btn edit-balance-btn" data-field="monthlyOvertime" aria-label="Monatliche Überstunden bearbeiten">✏️</button></h4><div class="value" id="monthlyOvertime">0 h</div></div>
+                    <div class="stat-card"><h4>Monatliche Minusstunden <button type="button" class="action-btn edit-balance-btn" data-field="monthlyUndertime" aria-label="Monatliche Minusstunden bearbeiten">✏️</button></h4><div class="value" id="monthlyUndertime">0 h</div></div>
+                    <div class="stat-card"><h4>Übertrag aus dem Vormonat <button type="button" class="action-btn edit-balance-btn" data-field="previousMonthCarry" aria-label="Übertrag bearbeiten">✏️</button></h4><div class="value" id="previousMonthCarry">0 h</div></div>
+                    <div class="stat-card"><h4>Gesamtes Überstundenkonto <button type="button" class="action-btn edit-balance-btn" data-field="totalOvertimeAccount" aria-label="Gesamtes Konto bearbeiten">✏️</button></h4><div class="value" id="totalOvertimeAccount">0 h</div></div>
+                    <div class="stat-card"><h4>Angerechnete Abwesenheitsstunden</h4><div class="value" id="absenceHours">0 h</div></div>
+                </div>
+                
+                <!-- Verbesserter Kalender -->
+                <div class="card" style="margin-top: 20px;">
+                    <div class="card-header" style="background: var(--secondary);">
+                        <div class="calendar-header">
+                            <h3>📅 Monatskalender <span id="calendarMonthYear"></span></h3>
+                            <div class="calendar-nav">
+                                <button id="prevMonthBtn" class="btn btn-secondary" style="background: white; color: var(--dark); padding: 5px 12px;">◀</button>
+                                <button id="nextMonthBtn" class="btn btn-secondary" style="background: white; color: var(--dark); padding: 5px 12px;">▶</button>
+                                <button id="todayMonthBtn" class="btn btn-primary" style="background: white; color: var(--dark); padding: 5px 12px;">📅 Heute</button>
+                                <select id="calendarMonthSelect" aria-label="Monat auswählen"></select>
+                                <select id="calendarYearSelect" aria-label="Jahr auswählen"></select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div id="calendarContainer"></div>
+                        <div style="margin-top: 15px; font-size: 0.7rem; text-align: center; color: var(--secondary);">
+                            💡 <strong>Info:</strong> Klick auf einen Tag → Datum im manuellen Eintrag wird gesetzt
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Monatsziel Auswahl -->
+                <div class="card" style="margin-top: 20px; background: var(--light);">
+                    <div class="card-body">
+                        <h3>📊 Monatsberechnung</h3>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px;">
+                            <button id="model151" class="btn monthly-model-btn" data-model="151.6" style="background: var(--secondary); color: white;">151,6 Stunden/Monat</button>
+                            <button id="model160" class="btn monthly-model-btn" data-model="160" style="background: var(--secondary); color: white;">160 Stunden/Monat</button>
+                            <button id="model173" class="btn monthly-model-btn" data-model="173.33" style="background: var(--secondary); color: white;">173,33 Stunden/Monat</button>
+                            <button id="modelIndividual" class="btn monthly-model-btn" data-model="individual" style="background: var(--secondary); color: white;">Individuell</button>
+                        </div>
+                        <div id="individualModelInput" style="display: none; margin-top: 10px;">
+                            <div class="form-group" style="max-width: 220px;"><label>Individuelle Sollarbeitszeit (Std)</label><input type="number" id="individualMonthlyTarget" min="1" max="744" step="0.01" value="151.6" /></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Manueller Eintrag -->
+                <div class="card" style="margin-top: 20px; background: var(--light);">
+                    <div class="card-header" style="background: var(--secondary);">
+                        <h3>✏️ Kompletter manueller Eintrag</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="form-grid">
+                            <div class="form-group"><label>📅 Datum</label><input type="date" id="manualDate" /></div>
+                            <div class="form-group"><label>📋 Typ</label><select id="manualType"><option value="work">Arbeit</option><option value="vacation">Urlaub</option><option value="sick">Krank</option><option value="holiday">Feiertag</option><option value="absent">Fehltag</option></select></div>
+                            <div class="form-group"><label>🕐 Startzeit</label><input type="text" id="manualStart" placeholder="08:00:00" value="08:00:00" /></div>
+                            <div class="form-group"><label>🕑 Endzeit</label><input type="text" id="manualEnd" placeholder="17:00:00" value="17:00:00" /></div>
+                            <div class="form-group"><label>📊 Brutto (Std)</label><input type="number" id="manualBrutto" step="0.01" placeholder="8.00" /></div>
+                            <div class="form-group"><label>⏸ Pause (Std)</label><input type="number" id="manualPause" step="0.01" placeholder="0.75" /></div>
+                            <div class="form-group"><label>✅ Netto (Std)</label><input type="number" id="manualNetto" step="0.01" placeholder="wird berechnet" readonly style="background:#f5f5f5;" /></div>
+                            <div class="form-group"><label>📝 Notiz</label><input type="text" id="manualNote" placeholder="Optional" maxlength="100" /></div>
+                        </div>
+                        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                            <button id="calculateNettoBtn" class="btn btn-primary" style="background: var(--info);">🔢 Netto berechnen</button>
+                            <button id="saveManualEntryBtn" class="btn btn-primary">💾 Eintrag speichern</button>
+                            <button id="clearManualFormBtn" class="btn btn-secondary">🗑 Formular leeren</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Historie mit Sortierung -->
+                <div class="card" style="margin-top: 20px;">
+                    <div class="card-header" style="background: var(--secondary);">
+                        <h3>📋 Arbeitshistorie <span style="font-size: 0.7rem;">(chronologisch sortiert)</span></h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-wrapper">
+                            <table id="historyTable">
+                                <thead>
+                                    <tr><th>Datum</th><th>Typ</th><th>Start</th><th>Ende</th><th>Brutto</th><th>Pause</th><th>Netto</th><th>Notiz</th><th>Aktion</th></tr>
+                                </thead>
+                                <tbody id="historyBody"></tbody>
+                            </table>
+                        </div>
+                        <div style="margin-top: 10px; font-size: 0.7rem; color: var(--secondary); text-align: center;">
+                            📌 Einträge sind automatisch nach Datum sortiert (älteste oben, neueste unten)
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="privacy-note">
+                    🔒 <strong>Sicherheit:</strong> 100% lokale Speicherung | Keine Cloud | DSGVO-konform | Für immer kostenlos<br>
+                    📊 <strong>PDF Export:</strong> Monats-, Wochen-, Jahres- und benutzerdefinierte Berichte | Chronologische Sortierung
+                </div>
+            </div>
+        </div>
+        
+        <!-- ==================== NEU: ENTWICKLER FOOTER ==================== -->
+        <div class="developer-footer">
+            <h3>⭐ Erstellt und entwickelt von <span class="highlight">Abdulmaalik Jamaal</span></h3>
+            <p>📘 <strong>Manager für Angewandte KI Transformation IHK</strong></p>
+            <p>🎓 Zusätzlich 7 Zertifikate von Mimo in den Bereichen:<br>
+            HTML, CSS, JavaScript, Python Grundlagen, SQL Grundlagen und weitere digitale Kompetenzen</p>
+            <div class="certificates">
+                🔹 Frontend Development 🔹 Web Entwicklung 🔹 Datenbanken 🔹 Programmierung 🔹 Digitale Transformation
+            </div>
+        </div>
+        <!-- ==================== ENDE ENTWICKLER FOOTER ==================== -->
+        
+    </div>
+    
+    <div id="settingsModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+        <div class="modal-content">
+            <h3 id="settingsModalTitle">⚙️ Persönliche Einstellungen</h3>
+            <div class="form-grid">
+                <div class="form-group"><label>Vorname</label><input type="text" id="settingFirstName" maxlength="50" /></div>
+                <div class="form-group"><label>Nachname</label><input type="text" id="settingLastName" maxlength="50" /></div>
+                <div class="form-group"><label>Unternehmen</label><input type="text" id="settingCompany" maxlength="100" /></div>
+                <div class="form-group"><label>Personalnummer</label><input type="text" id="settingPersonnelNumber" maxlength="50" /></div>
+                <div class="form-group"><label>Abteilung</label><input type="text" id="settingDepartment" maxlength="50" /></div>
+                <div class="form-group"><label>Wochenarbeitszeit (Std)</label><input type="number" id="settingWeeklyHours" min="1" max="80" step="0.1" value="35" /></div>
+                <div class="form-group"><label>Tagesarbeitszeit (Std)</label><input type="number" id="settingDailyHours" min="1" max="24" step="0.1" value="7" /></div>
+                <div class="form-group"><label>Arbeitstage/Woche</label><input type="number" id="settingWorkdays" min="1" max="7" step="1" value="5" /></div>
+                <div class="form-group"><label>Fester Monatsziel-Modus</label><select id="settingTargetMode"><option value="calendar">Kalenderabhängig</option><option value="fixed">Fester Monatszielwert</option></select></div>
+                <div class="form-group"><label>Fester Monatswert (Std)</label><input type="number" id="settingFixedMonthlyTarget" min="1" max="300" step="0.1" value="151.6" /></div>
+                <div class="form-group"><label>Bestehendes Überstundenguthaben</label><input type="number" id="settingStartingBalance" min="-999" max="999" step="0.01" value="0" /></div>
+                <div class="form-group"><label>Bundesland</label><select id="settingState"><option value="">Keine Auswahl</option><option>Baden-Württemberg</option><option>Bayern</option><option>Berlin</option><option>Brandenburg</option><option>Bremen</option><option>Hamburg</option><option>Hessen</option><option>Mecklenburg-Vorpommern</option><option>Niedersachsen</option><option>Nordrhein-Westfalen</option><option>Rheinland-Pfalz</option><option>Saarland</option><option>Sachsen</option><option>Sachsen-Anhalt</option><option>Schleswig-Holstein</option><option>Thüringen</option></select></div>
+                <div class="form-group"><label>Arbeitszeiterfassung beginnt am</label><input type="date" id="settingEffectiveDate" /></div>
+            </div>
+            <div style="display: flex; gap: 10px; margin-top: 15px;"><button id="saveSettingsBtn" class="btn btn-primary">💾 Speichern</button><button id="closeSettingsBtn" class="btn btn-secondary">❌ Abbrechen</button></div>
+        </div>
+    </div>
 
+    <div id="absenceModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="absenceModalTitle">
+        <div class="modal-content">
+            <h3 id="absenceModalTitle">🗓 Abwesenheit erfassen</h3>
+            <div class="form-grid">
+                <div class="form-group"><label>Abwesenheitstyp</label><select id="absenceType"><option value="vacation">Urlaub</option><option value="sick">Krankheit</option><option value="holiday">Feiertag</option><option value="absent">Fehltag</option></select></div>
+                <div class="form-group"><label>Von</label><input type="date" id="absenceStartDate" /></div>
+                <div class="form-group"><label>Bis</label><input type="date" id="absenceEndDate" /></div>
+                <div class="form-group"><label>Umfang</label><select id="absenceScope"><option value="full">Ganzer Tag</option><option value="half">Halber Tag</option><option value="individual">Individuelle Stunden</option></select></div>
+                <div class="form-group"><label>Stunden</label><input type="number" id="absenceHoursInput" min="0.25" max="24" step="0.25" value="3.5" /></div>
+                <div class="form-group"><label>Status</label><select id="absencePaid"><option value="paid">Bezahlt</option><option value="unpaid">Unbezahlt</option></select></div>
+                <div class="form-group" style="grid-column: 1/-1;"><label>Bemerkung</label><input type="text" id="absenceNote" maxlength="100" /></div>
+            </div>
+            <div style="display: flex; gap: 10px; margin-top: 15px;"><button id="saveAbsenceBtn" class="btn btn-primary">💾 Erfassen</button><button id="closeAbsenceBtn" class="btn btn-secondary">❌ Abbrechen</button></div>
+        </div>
+    </div>
+
+    <div id="balanceModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="balanceModalTitle">
+        <div class="modal-content">
+            <h3 id="balanceModalTitle">✏️ Arbeitszeitkonto bearbeiten</h3>
+            <div class="form-grid">
+                <div class="form-group"><label>Aktion</label><select id="balanceAction"><option value="set">Stunden setzen</option><option value="add">Überstunden hinzufügen</option><option value="subtract">Überstunden abziehen</option><option value="startingBalance">Anfangssaldo setzen</option></select></div>
+                <div class="form-group"><label>Stunden</label><input type="number" id="balanceHours" step="0.01" value="0" /></div>
+                <div class="form-group"><label>Zusätzliche Minuten</label><input type="number" id="balanceMinutes" min="-59" max="59" step="1" value="0" /></div>
+                <div class="form-group"><label>Datum</label><input type="date" id="balanceDate" /></div>
+                <div class="form-group" style="grid-column:1/-1;"><label>Begründung</label><input type="text" id="balanceReason" maxlength="200" /></div>
+            </div>
+            <div style="margin-top: 10px;"><strong>Buchungen:</strong><div id="balanceCorrectionList" style="max-height:180px;overflow:auto;font-size:0.8rem;margin-top:6px;"></div></div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 15px;">
+                <button id="saveBalanceBtn" class="btn btn-primary">💾 Speichern</button>
+                <button id="deleteBalanceCorrectionsBtn" class="btn btn-danger">🗑 Korrekturen löschen</button>
+                <button id="resetBalanceBtn" class="btn btn-danger">↺ Konto auf null</button>
+                <button id="closeBalanceBtn" class="btn btn-secondary">❌ Abbrechen</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="editModal" class="modal">
+        <div class="modal-content">
+            <h3>📝 Eintrag bearbeiten</h3>
+            <div class="form-group"><label>Datum</label><input type="date" id="editDate" /></div>
+            <div class="form-group"><label>Typ</label><select id="editType"><option value="work">Arbeit</option><option value="vacation">Urlaub</option><option value="sick">Krank</option><option value="holiday">Feiertag</option><option value="absent">Fehltag</option></select></div>
+            <div class="form-group"><label>Startzeit</label><input type="text" id="editStart" /></div>
+            <div class="form-group"><label>Endzeit</label><input type="text" id="editEnd" /></div>
+            <div class="form-group"><label>Brutto</label><input type="number" id="editBrutto" step="0.01" /></div>
+            <div class="form-group"><label>Pause</label><input type="number" id="editPause" step="0.01" /></div>
+            <div class="form-group"><label>Netto</label><input type="number" id="editNetto" step="0.01" /></div>
+            <div class="form-group"><label>Abwesenheitsstunden</label><input type="number" id="editAbsenceHours" min="0" max="24" step="0.25" /></div>
+            <div class="form-group"><label>Zahlungsstatus</label><select id="editAbsencePaid"><option value="paid">Bezahlt</option><option value="unpaid">Unbezahlt</option></select></div>
+            <div class="form-group"><label>Notiz</label><input type="text" id="editNote" maxlength="100" /></div>
+            <div style="display: flex; gap: 10px; margin-top: 15px;"><button id="saveEditBtn" class="btn btn-primary">💾 Speichern</button><button id="closeModalBtn" class="btn btn-secondary">❌ Abbrechen</button></div>
+        </div>
+    </div>
+    
+    <script>
+        (function() {
+            // ==================== VERSION & SPEICHER ====================
+            const STORAGE_KEY = 'workHistory_pro_v5';
+            const APP_VERSION = "3.3.2";
+            const SETTINGS_KEY = 'workSettings_pro_v33';
+            const ARCHIVE_KEY = 'workArchive_pro_v33';
+            
+            // ==================== GLOBALE VARIABLEN ====================
+            let workHistory = [];
+            let workStartTime = null;
+            let isWorking = false;
+            let pauseStartTime = null;
+            let isOnPause = false;
+            let totalPauseToday = 0;
+            let pauseSegmentsToday = [];
+            let workInterval = null;
+            let pauseInterval = null;
+            let autoPauseMode = true;
+            let currentFormula = '160';
+            let currentEditId = null;
+            let currentCalendarYear = new Date().getFullYear();
+            let currentCalendarMonth = new Date().getMonth();
+            let selectedMonthKey = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+            let settings = {
+                firstName: '', lastName: '', company: '', personnelNumber: '', department: '',
+                weeklyHours: 35, dailyHours: 7, workdays: 5, targetMode: 'calendar',
+                fixedMonthlyTarget: 151.6, monthlyTargetModel: '151.6', individualMonthlyTarget: 151.6,
+                monthlyTargetSnapshots: {}, startingBalance: 0, balanceCorrections: [], trackingStartDate: '',
+                state: '', effectiveDate: getTodayKey(),
+                pauseRule: 'legal', companyPauseThreshold: 7, pauseMinutes: 30, individualPauseMinutes: 30
+            };
+            
+            // ==================== CHRONOLOGISCHE SORTIERUNG ====================
+            function sortHistoryChronologically() {
+                workHistory = workHistory.map(normalizeEntry).filter(Boolean);
+                workHistory.sort(compareHistoryEntries);
+                saveData();
+                updateAll();
+                showToast("📅 Einträge chronologisch sortiert", 2000);
+            }
+            
+            function parseDEDateString(dateValue) {
+                if (!dateValue) return new Date(NaN);
+                const value = String(dateValue).trim();
+                if (/^\d{2}\.\d{2}\.\d{4}$/.test(value)) {
+                    const parts = value.split('.');
+                    return new Date(Number(parts[2]), Number(parts[1]) - 1, Number(parts[0]));
+                }
+                if (/^\d{4}-\d{2}-\d{2}/.test(value)) {
+                    const datePart = value.slice(0, 10).split('-');
+                    return new Date(Number(datePart[0]), Number(datePart[1]) - 1, Number(datePart[2]));
+                }
+                const parsed = new Date(value);
+                return Number.isNaN(parsed.getTime()) ? new Date(NaN) : parsed;
+            }
+
+            function compareHistoryEntries(a, b) {
+                const dateDifference = parseDEDateString(a.date) - parseDEDateString(b.date);
+                if (dateDifference !== 0) return dateDifference;
+                const startA = normalizeTimeString(a.startTime) || '00:00:00';
+                const startB = normalizeTimeString(b.startTime) || '00:00:00';
+                if (startA !== startB) return startA.localeCompare(startB);
+                return String(a.id || '').localeCompare(String(b.id || ''));
+            }
+            
+            function formatDateToDE(date) {
+                const d = date.getDate().toString().padStart(2, '0');
+                const m = (date.getMonth() + 1).toString().padStart(2, '0');
+                const y = date.getFullYear();
+                return `${d}.${m}.${y}`;
+            }
+
+            function normalizeEntry(entry) {
+                if (!entry || typeof entry !== 'object') return null;
+                const normalized = { ...entry };
+                normalized.id = normalized.id || (Date.now() + Math.floor(Math.random() * 100000));
+                const normalizedDate = parseDEDateString(normalized.date);
+                normalized.date = normalized.date && !Number.isNaN(normalizedDate.getTime())
+                    ? formatDateToDE(normalizedDate)
+                    : getTodayKey();
+                normalized.type = normalized.type || 'work';
+                if (normalized.type === 'work') {
+                    normalized.hours = parseFloat(normalized.netto) || parseFloat(normalized.brutto) || 0;
+                    normalized.pause = parseFloat(normalized.pause) || 0;
+                    normalized.brutto = parseFloat(normalized.brutto) || 0;
+                    normalized.netto = parseFloat(normalized.netto) || 0;
+                } else {
+                    normalized.hours = parseFloat(normalized.hours) || settings.dailyHours;
+                    normalized.paid = normalized.paid || 'paid';
+                    normalized.scope = normalized.scope || 'full';
+                }
+                return normalized;
+            }
+
+            function ensureArchive() {
+                try {
+                    const archive = JSON.parse(localStorage.getItem(ARCHIVE_KEY) || '{}');
+                    for (const entry of workHistory) {
+                        const date = parseDEDateString(entry.date);
+                        if (Number.isNaN(date.getTime())) continue;
+                        const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+                        if (!Array.isArray(archive[key])) archive[key] = [];
+                        if (!archive[key].some(item => item.id === entry.id)) archive[key].push(entry);
+                    }
+                    localStorage.setItem(ARCHIVE_KEY, JSON.stringify(archive));
+                } catch(e) { console.warn("Monatsarchiv konnte nicht aktualisiert werden:", e); }
+            }
+            
+            function getTodayKey() { 
+                return formatDateToDE(new Date());
+            }
+            
+            // ==================== DATEN LADEN & SPEICHERN ====================
+            function loadData() {
+                try {
+                    const saved = localStorage.getItem(STORAGE_KEY);
+                    if (saved) {
+                        const parsed = JSON.parse(saved);
+                        if (Array.isArray(parsed)) {
+                            workHistory = parsed;
+                            workHistory = workHistory.map(normalizeEntry).filter(Boolean);
+                            // Automatische Sortierung beim Laden
+                            workHistory.sort((a, b) => {
+                                const dateA = parseDEDateString(a.date);
+                                const dateB = parseDEDateString(b.date);
+                                return dateA - dateB;
+                            });
+                            console.log("Daten geladen und sortiert:", workHistory.length, "Einträge");
+                        }
+                    }
+                } catch (e) { console.warn("Fehler beim Laden:", e); }
+                
+                try { autoPauseMode = localStorage.getItem('autoPauseMode_v5') !== 'false'; } catch(e) {}
+                try { currentFormula = localStorage.getItem('currentFormula_v5') || '160'; } catch(e) {}
+                try {
+                    const savedSettings = JSON.parse(localStorage.getItem(SETTINGS_KEY));
+                    if (savedSettings && typeof savedSettings === 'object') {
+                        settings = { ...settings, ...savedSettings };
+                        if (settings.monthlyTargetModel === '173') settings.monthlyTargetModel = '173.33';
+                        settings.balanceCorrections = Array.isArray(settings.balanceCorrections) ? settings.balanceCorrections : [];
+                        settings.monthlyTargetSnapshots = settings.monthlyTargetSnapshots || {};
+                    }
+                } catch(e) { console.warn("Fehler beim Laden der Einstellungen:", e); }
+                try {
+                    const savedPause = JSON.parse(localStorage.getItem('pauseSettings_v33'));
+                    if (savedPause) {
+                        settings.pauseRule = savedPause.pauseRule || settings.pauseRule;
+                        settings.companyPauseThreshold = savedPause.companyPauseThreshold || settings.companyPauseThreshold;
+                        settings.pauseMinutes = savedPause.pauseMinutes || settings.pauseMinutes;
+                        settings.individualPauseMinutes = savedPause.individualPauseMinutes || settings.individualPauseMinutes;
+                    }
+                } catch(e) {}
+                try {
+                    const savedTotalPause = parseFloat(localStorage.getItem('totalPauseToday_v33') || '0');
+                    totalPauseToday = Number.isFinite(savedTotalPause) ? savedTotalPause : 0;
+                } catch(e) {}
+                try {
+                    const savedSegments = JSON.parse(localStorage.getItem('pauseSegmentsToday_v33') || '[]');
+                    pauseSegmentsToday = Array.isArray(savedSegments) ? savedSegments : [];
+                } catch(e) {}
+                ensureArchive();
+            }
+            
+            function saveData() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(workHistory));
+                    localStorage.setItem('autoPauseMode_v5', autoPauseMode);
+                    localStorage.setItem('currentFormula_v5', currentFormula);
+                    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+                    localStorage.setItem('totalPauseToday_v33', String(totalPauseToday));
+                    ensureArchive();
+                    console.log("Daten gespeichert:", workHistory.length, "Einträge");
+                    return true;
+                } catch (e) { 
+                    console.warn("Fehler beim Speichern:", e);
+                    return false;
+                }
+            }
+            
+            // ==================== HELFER ====================
+            function escapeHtml(str) {
+                if (str === null || str === undefined) return '';
+                return String(str)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+            
+            function calculateAutoPause(grossHours) {
+                if (settings.pauseRule === 'manual') return 0;
+                if (settings.pauseRule === 'individual') return (Number(settings.individualPauseMinutes) || 0) / 60;
+                if (settings.pauseRule === 'company') {
+                    const threshold = Number(settings.companyPauseThreshold) || 7;
+                    const minutes = settings.pauseMinutes === 'individual'
+                        ? (Number(settings.individualPauseMinutes) || 0)
+                        : (Number(settings.pauseMinutes) || 45);
+                    return grossHours >= threshold ? minutes / 60 : 0;
+                }
+                if (grossHours >= 9) return 45 / 60;
+                if (grossHours >= 6) return 30 / 60;
+                return 0;
+            }
+            
+            function vibrate() { if (navigator.vibrate) navigator.vibrate(500); }
+            
+            function showToast(message, duration = 3000) {
+                const toast = document.createElement('div');
+                toast.className = 'toast-notification';
+                toast.textContent = message;
+                document.body.appendChild(toast);
+                setTimeout(() => toast.remove(), duration);
+            }
+            
+            // ==================== MONATSZIEL ====================
+            function getMonthlyTarget(year = currentCalendarYear, month = currentCalendarMonth) {
+                const key = `${year}-${String(month + 1).padStart(2, '0')}`;
+                const now = new Date();
+                const monthDate = new Date(year, month, 1);
+                const currentMonthDate = new Date(now.getFullYear(), now.getMonth(), 1);
+                if (monthDate < currentMonthDate && settings.monthlyTargetSnapshots && settings.monthlyTargetSnapshots[key] != null) {
+                    return Number(settings.monthlyTargetSnapshots[key]) || 151.6;
+                }
+                if (settings.monthlyTargetModel === '151.6') return 151.6;
+                if (settings.monthlyTargetModel === '160') return 160;
+                if (settings.monthlyTargetModel === '173.33') return 173.33;
+                if (settings.monthlyTargetModel === 'individual') return Number(settings.individualMonthlyTarget) || 151.6;
+                if (settings.targetMode === 'fixed') return Number(settings.fixedMonthlyTarget) || 151.6;
+                const workdays = Math.min(7, Math.max(1, Number(settings.workdays) || 5));
+                const daily = Number(settings.dailyHours) || 7;
+                const daysInMonth = new Date(year, month + 1, 0).getDate();
+                let weekdays = 0;
+                for (let day = 1; day <= daysInMonth; day++) {
+                    const weekday = new Date(year, month, day).getDay();
+                    if (weekday !== 0 && weekday !== 6) weekdays++;
+                }
+                if (workdays === 5) return weekdays * daily;
+                let included = 0;
+                for (let day = 1; day <= daysInMonth; day++) {
+                    const weekday = new Date(year, month, day).getDay();
+                    if (weekday === 0 || weekday === 6) continue;
+                    included++;
+                    if (included >= workdays) break;
+                }
+                return daysInMonth * daily * workdays / 7;
+            }
+
+            function getElapsedMonthlyTarget(year, month) {
+                const now = new Date();
+                const selectedMonth = new Date(year, month, 1);
+                const currentMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+                if (selectedMonth > currentMonth) return 0;
+                if (selectedMonth < currentMonth) return getMonthlyTarget(year, month);
+                let trackingStart = null;
+                if (settings.trackingStartDate) {
+                    const configuredStart = parseDEDateString(settings.trackingStartDate);
+                    if (!Number.isNaN(configuredStart.getTime())) trackingStart = configuredStart;
+                }
+                if (!trackingStart) {
+                    const firstRecordedDate = workHistory
+                        .map(entry => parseDEDateString(entry.date))
+                        .filter(date => !Number.isNaN(date.getTime()))
+                        .sort((a, b) => a - b)[0];
+                    if (firstRecordedDate) trackingStart = firstRecordedDate;
+                }
+                const firstDay = trackingStart && trackingStart > selectedMonth
+                    ? trackingStart.getDate()
+                    : 1;
+                let elapsedWeekdays = 0;
+                let totalWeekdays = 0;
+                const daysInMonth = new Date(year, month + 1, 0).getDate();
+                for (let day = 1; day <= daysInMonth; day++) {
+                    const weekday = new Date(year, month, day).getDay();
+                    const isScheduled = weekday !== 0 && weekday !== 6;
+                    if (!isScheduled) continue;
+                    totalWeekdays++;
+                    if (day >= firstDay && day <= now.getDate()) elapsedWeekdays++;
+                }
+                if (!totalWeekdays) return 0;
+                return getMonthlyTarget(year, month) * (elapsedWeekdays / totalWeekdays);
+            }
+            
+            // ==================== STATISTIK ====================
+            function getTodayNetHours() {
+                const today = getTodayKey();
+                return workHistory.filter(e => e.date === today && e.type === 'work').reduce((sum, e) => sum + (parseFloat(e.netto) || 0), 0);
+            }
+            
+            function getTodayPauseFromHistory() {
+                const today = getTodayKey();
+                return workHistory.filter(e => e.date === today && e.type === 'work').reduce((sum, e) => sum + (parseFloat(e.pause) || 0), 0);
+            }
+            
+            function getStats() {
+                const now = new Date();
+                const thisYear = now.getFullYear();
+                const thisMonth = now.getMonth();
+                const startOfWeek = new Date(now);
+                const mondayOffset = (now.getDay() + 6) % 7;
+                startOfWeek.setHours(0, 0, 0, 0);
+                startOfWeek.setDate(now.getDate() - mondayOffset);
+                
+                let stats = { todayWork: 0, todayPause: 0, weekWork: 0, monthWork: 0, vacation: 0, sick: 0, holiday: 0, absent: 0 };
+                
+                for (const entry of workHistory) {
+                    const entryDate = parseDEDateString(entry.date);
+                    if (entry.type === 'work') {
+                        const net = parseFloat(entry.netto) || 0;
+                        const pause = parseFloat(entry.pause) || 0;
+                        if (entry.date === getTodayKey()) { stats.todayWork += net; stats.todayPause += pause; }
+                        if (entryDate >= startOfWeek) stats.weekWork += net;
+                        if (entryDate.getFullYear() === currentCalendarYear && entryDate.getMonth() === currentCalendarMonth) stats.monthWork += net;
+                    } else if (entryDate.getFullYear() === currentCalendarYear && entryDate.getMonth() === currentCalendarMonth) {
+                        if (entry.type === 'vacation') stats.vacation++;
+                        else if (entry.type === 'sick') stats.sick++;
+                        else if (entry.type === 'holiday') stats.holiday++;
+                        else if (entry.type === 'absent') stats.absent++;
+                    }
+                }
+                
+                if (isWorking && workStartTime) {
+                    const grossHours = (new Date() - workStartTime) / 1000 / 3600;
+                    let pauseHours = totalPauseToday;
+                    if (isOnPause && pauseStartTime) pauseHours += (new Date() - pauseStartTime) / 1000 / 3600;
+                    if (autoPauseMode && !isOnPause) pauseHours = Math.max(pauseHours, calculateAutoPause(grossHours));
+                    const ongoingNet = Math.max(0, grossHours - pauseHours);
+                    stats.todayWork += ongoingNet;
+                    stats.weekWork += ongoingNet;
+                    if (workStartTime.getFullYear() === currentCalendarYear && workStartTime.getMonth() === currentCalendarMonth) stats.monthWork += ongoingNet;
+                }
+                return stats;
+            }
+            
+            function formatTimeFromSeconds(totalSeconds) {
+                const h = Math.floor(totalSeconds / 3600);
+                const m = Math.floor((totalSeconds % 3600) / 60);
+                const s = totalSeconds % 60;
+                return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+            }
+
+            function normalizeTimeString(value) {
+                if (!value) return '';
+                const match = String(value).trim().match(/^([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/);
+                if (!match) return '';
+                return `${match[1].padStart(2, '0')}:${match[2]}:${(match[3] || '00')}`;
+            }
+
+            function formatGermanReportDate(dateString) {
+                if (!dateString) return 'nicht erfasst';
+                const date = typeof dateString === 'string' && dateString.includes('.') ? parseDEDateString(dateString) : new Date(dateString);
+                if (Number.isNaN(date.getTime())) return 'nicht erfasst';
+                return formatDateToDE(date);
+            }
+
+            function formatDecimalHoursAsTime(hours) {
+                const value = Math.max(0, Number(hours) || 0);
+                const totalSeconds = Math.round(value * 3600);
+                return formatTimeFromSeconds(totalSeconds);
+            }
+
+            function getReportDailyDetails(entry) {
+                const date = parseDEDateString(entry.date);
+                const weekdayNames = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+                const weekday = Number.isNaN(date.getTime()) ? 'nicht erfasst' : weekdayNames[date.getDay()];
+                const workSegments = Array.isArray(entry.workSegments) && entry.workSegments.length
+                    ? entry.workSegments
+                    : (entry.startTime && entry.endTime && entry.startTime !== '-' && entry.endTime !== '-'
+                        ? [{ start: normalizeTimeString(entry.startTime) || entry.startTime, end: normalizeTimeString(entry.endTime) || entry.endTime }]
+                        : []);
+                const pauseSegments = Array.isArray(entry.pauseSegments) ? entry.pauseSegments : [];
+                const workText = workSegments.length
+                    ? workSegments.map(segment => `${segment.start || 'nicht erfasst'} – ${segment.end || 'nicht erfasst'}`).join('<br>')
+                    : 'nicht erfasst';
+                const pauseText = pauseSegments.length
+                    ? pauseSegments.map(segment => `${segment.start || 'nicht erfasst'} – ${segment.end || 'nicht erfasst'}`).join('<br>')
+                    : 'nicht erfasst';
+                const pauseStartText = pauseSegments.length ? pauseSegments.map(segment => segment.start || 'nicht erfasst').join('<br>') : 'nicht erfasst';
+                const pauseEndText = pauseSegments.length ? pauseSegments.map(segment => segment.end || 'nicht erfasst').join('<br>') : 'nicht erfasst';
+                const brutto = entry.type === 'work' ? (parseFloat(entry.brutto) || 0) : 0;
+                const pause = entry.type === 'work' ? (parseFloat(entry.pause) || 0) : 0;
+                const netto = entry.type === 'work' ? (parseFloat(entry.netto) || 0) : 0;
+                const dailyTarget = entry.type === 'work' ? (Number(settings.dailyHours) || 7) : 0;
+                const dailyBalance = netto - dailyTarget;
+                return {
+                    date: formatGermanReportDate(entry.date),
+                    weekday,
+                    workText,
+                    pauseStartText,
+                    pauseEndText,
+                    pauseText,
+                    brutto,
+                    pause,
+                    netto,
+                    dailyTarget,
+                    overtime: Math.max(0, dailyBalance),
+                    undertime: Math.max(0, -dailyBalance),
+                    status: { work: 'Arbeit', vacation: 'Urlaub', sick: 'Krankheit', holiday: 'Feiertag', absent: 'Fehltag' }[entry.type] || entry.type,
+                    note: entry.note || '-'
+                };
+            }
+
+            function getReportSummary(entries) {
+                const summary = {
+                    bruto: 0, pause: 0, netto: 0, sick: 0, vacation: 0, holiday: 0, absent: 0,
+                    overtime: 0, undertime: 0
+                };
+                for (const entry of entries) {
+                    if (entry.type === 'work') {
+                        const brutto = parseFloat(entry.brutto) || 0;
+                        const pause = parseFloat(entry.pause) || 0;
+                        const netto = parseFloat(entry.netto) || 0;
+                        summary.bruto += brutto;
+                        summary.pause += pause;
+                        summary.netto += netto;
+                        const balance = netto - (Number(settings.dailyHours) || 7);
+                        summary.overtime += Math.max(0, balance);
+                        summary.undertime += Math.max(0, -balance);
+                    } else {
+                        const hours = parseFloat(entry.hours) || (entry.scope === 'half' ? (Number(settings.dailyHours) || 7) / 2 : Number(settings.dailyHours) || 7);
+                        if (entry.type === 'sick' && entry.paid !== 'unpaid') summary.sick += hours;
+                        else if (entry.type === 'vacation' && entry.paid !== 'unpaid') summary.vacation += hours;
+                        else if (entry.type === 'holiday' && entry.paid !== 'unpaid') summary.holiday += hours;
+                        else if (entry.type === 'absent') summary.absent += hours;
+                    }
+                }
+                return summary;
+            }
+
+            function buildDetailedReportHTML(title, startDateText, endDateText, entries) {
+                const sortedEntries = [...entries].sort((a, b) => parseDEDateString(a.date) - parseDEDateString(b.date));
+                const summary = getReportSummary(sortedEntries);
+                let previousCarry = Number(settings.startingBalance) || 0;
+                const endDate = sortedEntries.length ? parseDEDateString(sortedEntries[sortedEntries.length - 1].date) : new Date();
+                const endMonthStart = new Date(endDate.getFullYear(), endDate.getMonth(), 1);
+                const reportTrackingDate = settings.trackingStartDate ? parseDEDateString(settings.trackingStartDate) : null;
+                const reportTrackingStart = reportTrackingDate && !Number.isNaN(reportTrackingDate.getTime())
+                    ? new Date(reportTrackingDate.getFullYear(), reportTrackingDate.getMonth(), 1)
+                    : new Date(2020, 0, 1);
+                for (let month = new Date(reportTrackingStart); month < endMonthStart; month.setMonth(month.getMonth() + 1)) {
+                    const monthEntries = workHistory.filter(entry => {
+                        const date = parseDEDateString(entry.date);
+                        return date.getFullYear() === month.getFullYear() && date.getMonth() === month.getMonth();
+                    });
+                    if (!monthEntries.length) continue;
+                    const monthSummary = getReportSummary(monthEntries);
+                    const credited = monthSummary.netto + monthSummary.sick + monthSummary.vacation + monthSummary.holiday;
+                    previousCarry += credited - getMonthlyTarget(month.getFullYear(), month.getMonth());
+                }
+                for (const correction of (Array.isArray(settings.balanceCorrections) ? settings.balanceCorrections : [])) {
+                    const correctionDate = parseDEDateString(correction.date);
+                    if (!Number.isNaN(correctionDate.getTime()) && correctionDate < endMonthStart) {
+                        previousCarry += Number(correction.amount) || 0;
+                    }
+                }
+                const currentMonthEntries = sortedEntries.filter(entry => {
+                    const date = parseDEDateString(entry.date);
+                    return date.getFullYear() === endDate.getFullYear() && date.getMonth() === endDate.getMonth();
+                });
+                const currentSummary = getReportSummary(currentMonthEntries);
+                const currentCredited = currentSummary.netto + currentSummary.sick + currentSummary.vacation + currentSummary.holiday;
+                let currentCorrections = 0;
+                for (const correction of (Array.isArray(settings.balanceCorrections) ? settings.balanceCorrections : [])) {
+                    const correctionDate = parseDEDateString(correction.date);
+                    if (!Number.isNaN(correctionDate.getTime()) &&
+                        correctionDate.getFullYear() === endDate.getFullYear() &&
+                        correctionDate.getMonth() === endDate.getMonth()) {
+                        currentCorrections += Number(correction.amount) || 0;
+                    }
+                }
+                const currentBalance = previousCarry + currentCredited - getMonthlyTarget(endDate.getFullYear(), endDate.getMonth()) + currentCorrections;
+                const modelLabels = {
+                    '151.6': '151,6 Stunden pro Monat',
+                    '160': '160 Stunden pro Monat',
+                    '173.33': '173,33 Stunden pro Monat',
+                    'individual': `Individuelle Sollarbeitszeit (${Number(settings.individualMonthlyTarget) || 151.6} h)`,
+                    'calendar': 'Automatische kalenderabhängige Monatsberechnung'
+                };
+                const rows = sortedEntries.map(entry => {
+                    const detail = getReportDailyDetails(entry);
+                    const brutoText = entry.type === 'work' ? `${formatDecimalHoursAsTime(detail.brutto)} (${detail.brutto.toFixed(2)} h)` : 'nicht erfasst';
+                    const pauseText = entry.type === 'work' ? `${formatDecimalHoursAsTime(detail.pause)} (${detail.pause.toFixed(2)} h)` : 'nicht erfasst';
+                    const nettoText = entry.type === 'work' ? `${formatDecimalHoursAsTime(detail.netto)} (${detail.netto.toFixed(2)} h)` : 'nicht erfasst';
+                    return `
+                        <tr>
+                            <td>${detail.date}<br>${detail.weekday}</td>
+                            <td>${detail.workText}</td>
+                            <td>${detail.pauseStartText}</td>
+                            <td>${detail.pauseEndText}</td>
+                            <td>${pauseText}</td>
+                            <td>${brutoText}</td>
+                            <td>${nettoText}</td>
+                            <td>${detail.dailyTarget ? `${detail.dailyTarget.toFixed(2)} h` : 'nicht erfasst'}</td>
+                            <td>${formatDecimalHoursAsTime(detail.overtime)} / ${detail.overtime.toFixed(2)} h</td>
+                            <td>${formatDecimalHoursAsTime(detail.undertime)} / ${detail.undertime.toFixed(2)} h</td>
+                            <td>${detail.status}</td>
+                            <td>${escapeHtml(detail.note)}</td>
+                        </tr>`;
+                }).join('');
+
+                const employeeName = ((settings.firstName || '') + ' ' + (settings.lastName || '')).trim() || 'nicht erfasst';
+                const reportMonthDate = sortedEntries.length ? parseDEDateString(sortedEntries[sortedEntries.length - 1].date) : new Date();
+                const target = getMonthlyTarget(reportMonthDate.getFullYear(), reportMonthDate.getMonth());
+                return `
+                    <div style="padding:20px;font-family:Arial,sans-serif;color:#202124;">
+                        <h1 style="color:#1a73e8;">${escapeHtml(title)}</h1>
+                        <table style="width:100%;border-collapse:collapse;font-size:11px;">
+                            <tr><td><strong>Mitarbeiter:</strong> ${escapeHtml(employeeName)}</td><td><strong>Unternehmen:</strong> ${escapeHtml(settings.company || 'nicht erfasst')}</td></tr>
+                            <tr><td><strong>Personalnummer:</strong> ${escapeHtml(settings.personnelNumber || 'nicht erfasst')}</td><td><strong>Abteilung:</strong> ${escapeHtml(settings.department || 'nicht erfasst')}</td></tr>
+                            <tr><td><strong>Berichtszeitraum:</strong> ${escapeHtml(startDateText)} bis ${escapeHtml(endDateText)}</td><td><strong>Arbeitszeitmodell:</strong> ${escapeHtml(modelLabels[settings.monthlyTargetModel || '151.6'] || '151,6 Stunden pro Monat')}</td></tr>
+                            <tr><td><strong>Monatliche Sollarbeitszeit:</strong> ${target.toFixed(2)} h</td><td><strong>Ausgewählter Monat:</strong> ${String(reportMonthDate.getMonth() + 1).padStart(2, '0')}.${reportMonthDate.getFullYear()}</td></tr>
+                        </table>
+                        <h3>Zusammenfassung</h3>
+                        <table style="width:100%;border-collapse:collapse;font-size:11px;">
+                            <tr><td>Gesamte Bruttoarbeitszeit</td><td>${formatDecimalHoursAsTime(summary.bruto)} (${summary.bruto.toFixed(2)} h)</td></tr>
+                            <tr><td>Gesamte Pausenzeit</td><td>${formatDecimalHoursAsTime(summary.pause)} (${summary.pause.toFixed(2)} h)</td></tr>
+                            <tr><td>Gesamte Nettoarbeitszeit</td><td>${formatDecimalHoursAsTime(summary.netto)} (${summary.netto.toFixed(2)} h)</td></tr>
+                            <tr><td>Krankheitsstunden</td><td>${summary.sick.toFixed(2)} h</td></tr>
+                            <tr><td>Urlaubsstunden</td><td>${summary.vacation.toFixed(2)} h</td></tr>
+                            <tr><td>Feiertagsstunden</td><td>${summary.holiday.toFixed(2)} h</td></tr>
+                            <tr><td>Fehlzeiten</td><td>${summary.absent.toFixed(2)} h</td></tr>
+                            <tr><td>Gesamte Überstunden</td><td>${formatDecimalHoursAsTime(summary.overtime)} (${summary.overtime.toFixed(2)} h)</td></tr>
+                            <tr><td>Gesamte Minusstunden</td><td>${formatDecimalHoursAsTime(summary.undertime)} (${summary.undertime.toFixed(2)} h)</td></tr>
+                            <tr><td>Übertrag aus dem Vormonat</td><td>${previousCarry.toFixed(2)} h</td></tr>
+                            <tr><td>Aktueller Arbeitszeitsaldo</td><td>${formatDecimalHoursAsTime(Math.abs(currentBalance))} (${currentBalance.toFixed(2)} h)</td></tr>
+                            <tr><td>Manuelle Korrekturbuchungen</td><td>${(settings.balanceCorrections || []).map(correction => `${escapeHtml(correction.date || '')}: ${(Number(correction.amount) || 0).toFixed(2)} h${correction.reason ? ' (' + escapeHtml(correction.reason) + ')' : ''}`).join('<br>') || 'Keine'}</td></tr>
+                        </table>
+                        <h3>Tägliche Arbeitszeitnachweise</h3>
+                        <table style="width:100%;border-collapse:collapse;font-size:8px;" id="detailedReportTable">
+                            <thead><tr style="background:#f0f0f0;">
+                                <th>Datum / Tag</th><th>Arbeitsbeginn/-ende</th><th>Pausenbeginn</th><th>Pausenende</th><th>Pausengesamt</th>
+                                <th>Brutto</th><th>Netto</th><th>Tägliches Soll</th><th>Überstunden</th><th>Minusstunden</th><th>Status</th><th>Bemerkung</th>
+                            </tr></thead>
+                            <tbody>${rows || '<tr><td colspan="12">Keine Einträge im Zeitraum</td></tr>'}</tbody>
+                        </table>
+                        <table style="width:100%;margin-top:30px;border-collapse:collapse;font-size:11px;">
+                            <tr><td style="height:45px;border-bottom:1px solid #333;width:45%;"><strong>Unterschrift Arbeitnehmer</strong></td><td style="width:10%;"></td><td style="border-bottom:1px solid #333;width:45%;"><strong>Unterschrift Arbeitgeber</strong></td></tr>
+                        </table>
+                        <p style="font-size:9px;color:#666;">Erstellt am ${new Date().toLocaleString('de-DE')} mit Arbeitszeiterfassung Pro v3.3.2</p>
+                    </div>`;
+            }
+            
+            function updateTimeDisplay() {
+                if (isWorking && workStartTime) {
+                    const now = new Date();
+                    const grossMs = now - workStartTime;
+                    const grossHours = grossMs / 1000 / 3600;
+                    let pauseHours = totalPauseToday;
+                    if (isOnPause && pauseStartTime) pauseHours += (now - pauseStartTime) / 1000 / 3600;
+                    if (autoPauseMode && !isOnPause) pauseHours = Math.max(pauseHours, calculateAutoPause(grossHours));
+                    const netHours = Math.max(0, grossHours - pauseHours);
+                    
+                    document.getElementById('grossTime').textContent = formatTimeFromSeconds(Math.floor(grossMs / 1000));
+                    document.getElementById('pauseTotalTime').textContent = formatTimeFromSeconds(Math.floor(pauseHours * 3600));
+                    document.getElementById('netTime').textContent = formatTimeFromSeconds(Math.floor(netHours * 3600));
+                    
+                    const todayNet = getTodayNetHours() + netHours;
+                    document.getElementById('todayHours').textContent = todayNet.toFixed(2) + ' h';
+                    document.getElementById('todayPauseHours').textContent = (pauseHours + getTodayPauseFromHistory()).toFixed(2) + ' h';
+                }
+                updateStats();
+            }
+            
+            function updateStats() {
+                const stats = getStats();
+                document.getElementById('todayHours').textContent = stats.todayWork.toFixed(2) + ' h';
+                document.getElementById('todayPauseHours').textContent = stats.todayPause.toFixed(2) + ' h';
+                document.getElementById('weekHours').textContent = stats.weekWork.toFixed(2) + ' h';
+                document.getElementById('monthHours').textContent = stats.monthWork.toFixed(2) + ' h';
+                document.getElementById('vacationDays').textContent = stats.vacation;
+                document.getElementById('sickDays').textContent = stats.sick;
+                
+                const target = getMonthlyTarget(currentCalendarYear, currentCalendarMonth);
+                document.getElementById('monthTarget').innerHTML = target.toFixed(2) + ' h';
+                document.getElementById('monthlyTargetHours').textContent = target.toFixed(2) + ' h';
+
+                const monthEntries = workHistory.filter(entry => {
+                    const d = parseDEDateString(entry.date);
+                    return d.getFullYear() === currentCalendarYear && d.getMonth() === currentCalendarMonth;
+                });
+                let paidAbsenceHours = 0;
+                for (const entry of monthEntries) {
+                    if (entry.type !== 'work' && entry.paid !== 'unpaid') {
+                        const entryDate = parseDEDateString(entry.date);
+                        const now = new Date();
+                        const isFuture = entryDate > now;
+                        if (!isFuture) paidAbsenceHours += parseFloat(entry.hours) || (entry.scope === 'half' ? (Number(settings.dailyHours) || 7) / 2 : Number(settings.dailyHours) || 7);
+                    }
+                }
+                const credited = stats.monthWork + paidAbsenceHours;
+                const currentMonthCorrections = (Array.isArray(settings.balanceCorrections) ? settings.balanceCorrections : [])
+                    .filter(correction => {
+                        const correctionDate = parseDEDateString(correction.date);
+                        return !Number.isNaN(correctionDate.getTime()) &&
+                            correctionDate.getFullYear() === currentCalendarYear &&
+                            correctionDate.getMonth() === currentCalendarMonth;
+                    })
+                    .reduce((sum, correction) => sum + (Number(correction.amount) || 0), 0);
+                const elapsedTarget = getElapsedMonthlyTarget(currentCalendarYear, currentCalendarMonth);
+                const hasMonthlyActivity = monthEntries.length > 0 || stats.monthWork > 0 || currentMonthCorrections !== 0;
+                const monthlyBalance = hasMonthlyActivity ? credited + currentMonthCorrections - elapsedTarget : 0;
+                const overtime = Math.max(0, monthlyBalance);
+                const undertime = Math.max(0, -monthlyBalance);
+                document.getElementById('absenceHours').textContent = paidAbsenceHours.toFixed(2) + ' h';
+                document.getElementById('monthlyOvertime').textContent = overtime.toFixed(2) + ' h';
+                document.getElementById('monthlyUndertime').textContent = undertime.toFixed(2) + ' h';
+                document.getElementById('remainingHours').textContent = Math.max(0, target - credited).toFixed(2) + ' h';
+
+                let previousCarry = Number(settings.startingBalance) || 0;
+                const selectedKey = new Date(currentCalendarYear, currentCalendarMonth, 1);
+                const earliestEntry = workHistory
+                    .map(entry => parseDEDateString(entry.date))
+                    .filter(date => !Number.isNaN(date.getTime()))
+                    .sort((a, b) => a - b)[0];
+                let trackingStart = earliestEntry ? new Date(earliestEntry.getFullYear(), earliestEntry.getMonth(), 1) : null;
+                if (settings.trackingStartDate) {
+                    const configuredStart = parseDEDateString(settings.trackingStartDate);
+                    if (!Number.isNaN(configuredStart.getTime())) trackingStart = new Date(configuredStart.getFullYear(), configuredStart.getMonth(), 1);
+                }
+                if (trackingStart) {
+                    for (let month = new Date(trackingStart); month < selectedKey; month.setMonth(month.getMonth() + 1)) {
+                        const y = month.getFullYear();
+                        const m = month.getMonth();
+                        const entries = workHistory.filter(entry => {
+                            const d = parseDEDateString(entry.date);
+                            return d.getFullYear() === y && d.getMonth() === m;
+                        });
+                        if (!entries.length) continue;
+                        const work = entries.filter(e => e.type === 'work').reduce((sum, e) => sum + (parseFloat(e.netto) || 0), 0);
+                        let absence = 0;
+                        entries.forEach(e => {
+                            if (e.type !== 'work' && e.paid !== 'unpaid') absence += parseFloat(e.hours) || (Number(settings.dailyHours) || 7);
+                        });
+                        previousCarry += work + absence - getMonthlyTarget(y, m);
+                    }
+                }
+                const corrections = Array.isArray(settings.balanceCorrections) ? settings.balanceCorrections : [];
+                for (const correction of corrections) {
+                    const correctionDate = parseDEDateString(correction.date);
+                    if (!Number.isNaN(correctionDate.getTime()) && correctionDate < selectedKey) {
+                        previousCarry += Number(correction.amount) || 0;
+                    }
+                }
+                /*
+                 * A month without entries is deliberately excluded. Future months never create
+                 * automatic minusstunden, and only correction entries affect the manual konto.
+                 */
+                document.getElementById('previousMonthCarry').textContent = previousCarry.toFixed(2) + ' h';
+                document.getElementById('totalOvertimeAccount').textContent = (previousCarry + monthlyBalance).toFixed(2) + ' h';
+                /*
+                 * The loop above is bounded by actual tracking data or the configured start date.
+                 * It never subtracts a full monthly target for months without saved entries.
+                 */
+            }
+            
+            function updateHistory() {
+                const tbody = document.getElementById('historyBody');
+                if (!tbody) return;
+                tbody.innerHTML = '';
+                
+                // Sortiere direkt beim Rendern, unabhängig vom bisherigen Ladestatus.
+                const sorted = [...workHistory].sort(compareHistoryEntries);
+                
+                for (const entry of sorted) {
+                    const typeName = { work: 'Arbeit', vacation: 'Urlaub', sick: 'Krank', holiday: 'Feiertag', absent: 'Fehltag' }[entry.type];
+                    const typeClass = `type-${entry.type}`;
+                    const row = tbody.insertRow();
+                    if (entry.type === 'work') {
+                        const brutto = Number.parseFloat(entry.brutto);
+                        const pause = Number.parseFloat(entry.pause);
+                        const netto = Number.parseFloat(entry.netto);
+                        const formatHours = value => (Number.isFinite(value) ? value : 0).toFixed(2) + ' h';
+                        row.innerHTML = `
+                            <td>${escapeHtml(entry.date)}</td>
+                            <td><span class="type-badge ${typeClass}">${escapeHtml(typeName)}</span></td>
+                            <td>${escapeHtml(entry.startTime || '-')}</td>
+                            <td>${escapeHtml(entry.endTime || '-')}</td>
+                            <td>${formatHours(brutto)}</td>
+                            <td style="color: var(--pause-color);">${formatHours(pause)}</td>
+                            <td style="color: var(--success);">${formatHours(netto)}</td>
+                            <td>${escapeHtml(entry.note || '')}</td>
+                            <td><button class="edit-btn" data-id="${entry.id}">✏️</button> <button class="delete-btn" data-id="${entry.id}">🗑</button></td>
+                        `;
+                    } else {
+                        row.innerHTML = `
+                            <td>${escapeHtml(entry.date)}</td>
+                            <td><span class="type-badge ${typeClass}">${escapeHtml(typeName)}</span></td>
+                            <td>-</td><td>-</td><td>-</td><td>-</td><td>-</td>
+                            <td>${escapeHtml(entry.note || '')}</td>
+                            <td><button class="edit-btn" data-id="${entry.id}">✏️</button> <button class="delete-btn" data-id="${entry.id}">🗑</button></td>
+                        `;
+                    }
+                }
+                
+                document.querySelectorAll('.edit-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const rawId = btn.getAttribute('data-id');
+                        const id = /^-?\d+$/.test(rawId) ? Number(rawId) : rawId;
+                        openEditModal(id);
+                    });
+                });
+                document.querySelectorAll('.delete-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const rawId = btn.getAttribute('data-id');
+                        const id = /^-?\d+$/.test(rawId) ? Number(rawId) : rawId;
+                        if (confirm('Eintrag löschen?')) {
+                            workHistory = workHistory.filter(e => String(e.id) !== String(id));
+                            saveData();
+                            updateAll();
+                            showToast("Eintrag gelöscht", 2000);
+                        }
+                    });
+                });
+            }
+            
+            // ==================== VERBESSERTER KALENDER ====================
+            function renderCalendar() {
+                const container = document.getElementById('calendarContainer');
+                if (!container) return;
+                
+                const year = currentCalendarYear;
+                const month = currentCalendarMonth;
+                const firstDayOfMonth = new Date(year, month, 1);
+                const lastDayOfMonth = new Date(year, month + 1, 0);
+                const daysInMonth = lastDayOfMonth.getDate();
+                let firstDayWeekday = firstDayOfMonth.getDay();
+                let startOffset = firstDayWeekday === 0 ? 6 : firstDayWeekday - 1;
+                const prevMonthLastDay = new Date(year, month, 0).getDate();
+                const weekdays = ['MO', 'DI', 'MI', 'DO', 'FR', 'SA', 'SO'];
+                
+                let html = '<div class="calendar-grid">';
+                for (let i = 0; i < 7; i++) {
+                    html += `<div class="calendar-weekday">${weekdays[i]}</div>`;
+                }
+                
+                const today = new Date();
+                const isCurrentMonth = (today.getFullYear() === year && today.getMonth() === month);
+                const todayDate = today.getDate();
+                
+                // Daten für jeden Tag sammeln
+                const dayData = {};
+                for (const entry of workHistory) {
+                    const entryDate = parseDEDateString(entry.date);
+                    if (entryDate.getFullYear() === year && entryDate.getMonth() === month) {
+                        const day = entryDate.getDate();
+                        if (!dayData[day]) dayData[day] = { work: 0, pause: 0, types: [] };
+                        if (entry.type === 'work') {
+                            dayData[day].work += parseFloat(entry.netto) || 0;
+                            dayData[day].pause += parseFloat(entry.pause) || 0;
+                        }
+                        dayData[day].types.push(entry.type);
+                    }
+                }
+                
+                const typeIcons = { vacation: '🏖', sick: '🤒', holiday: '🎉', absent: '❌', work: '💼' };
+                
+                // Tage vom Vormonat
+                for (let i = 0; i < startOffset; i++) {
+                    const prevMonthDay = prevMonthLastDay - startOffset + i + 1;
+                    html += `<div class="calendar-day other-month">
+                        <div class="day-number">${prevMonthDay}</div>
+                    </div>`;
+                }
+                
+                // Tage des aktuellen Monats
+                for (let day = 1; day <= daysInMonth; day++) {
+                    const data = dayData[day];
+                    const types = data ? data.types.map(t => typeIcons[t] || '').join(' ') : '';
+                    const hours = data ? data.work.toFixed(2) : '0';
+                    const pauseHours = data ? data.pause.toFixed(2) : '0';
+                    let dayClass = 'calendar-day';
+                    if (isCurrentMonth && day === todayDate) dayClass += ' today';
+                    if (data && data.work > 0) dayClass += ' has-work';
+                    
+                    html += `<div class="${dayClass}" onclick="document.getElementById('manualDate').value='${year}-${(month+1).toString().padStart(2,'0')}-${day.toString().padStart(2,'0')}'">
+                        <div class="day-number">${day}</div>
+                        ${hours !== '0' ? `<div class="day-hours">📊 ${hours} h</div>` : ''}
+                        ${pauseHours !== '0' ? `<div class="day-pause">⏸ -${pauseHours} h</div>` : ''}
+                        <div class="day-icons">${types}</div>
+                    </div>`;
+                }
+                
+                // Tage vom nächsten Monat
+                const totalCells = startOffset + daysInMonth;
+                const remainingCells = totalCells % 7 === 0 ? 0 : 7 - (totalCells % 7);
+                for (let i = 1; i <= remainingCells; i++) {
+                    html += `<div class="calendar-day other-month">
+                        <div class="day-number">${i}</div>
+                    </div>`;
+                }
+                
+                html += '</div>';
+                container.innerHTML = html;
+                
+                const monthNames = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+                document.getElementById('calendarMonthYear').innerHTML = `${monthNames[month]} ${year}`;
+            }
+            
+            function syncSelectedMonthControls() {
+                if (document.getElementById('calendarMonthSelect')) document.getElementById('calendarMonthSelect').value = String(currentCalendarMonth);
+                if (document.getElementById('calendarYearSelect')) document.getElementById('calendarYearSelect').value = String(currentCalendarYear);
+                selectedMonthKey = `${currentCalendarYear}-${String(currentCalendarMonth + 1).padStart(2, '0')}`;
+            }
+            function prevMonth() { currentCalendarMonth--; if (currentCalendarMonth < 0) { currentCalendarMonth = 11; currentCalendarYear--; } syncSelectedMonthControls(); renderCalendar(); updateStats(); }
+            function nextMonth() { currentCalendarMonth++; if (currentCalendarMonth > 11) { currentCalendarMonth = 0; currentCalendarYear++; } syncSelectedMonthControls(); renderCalendar(); updateStats(); }
+            function todayMonth() { currentCalendarYear = new Date().getFullYear(); currentCalendarMonth = new Date().getMonth(); syncSelectedMonthControls(); renderCalendar(); updateStats(); }
+            
+            // ==================== PDF EXPORT FUNKTIONEN ====================
+            async function exportToPDF(element, filename) {
+                if (typeof html2pdf !== 'function') {
+                    const previousTitle = document.title;
+                    document.title = filename.replace(/\.pdf$/i, '');
+                    showToast("Offline-Modus: Druck-/PDF-Funktion wird geöffnet", 3000);
+                    window.print();
+                    setTimeout(() => { document.title = previousTitle; }, 500);
+                    return;
+                }
+                const opt = {
+                    margin: 0.5,
+                    filename: filename,
+                    image: { type: 'jpeg', quality: 0.98 },
+                    html2canvas: { scale: 2, useCORS: true, logging: false },
+                    jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' }
+                };
+                await html2pdf().set(opt).from(element).save();
+                showToast(`✅ PDF erstellt: ${filename}`, 3000);
+            }
+            
+            async function exportMonthPDF() {
+                const now = new Date();
+                const year = now.getFullYear();
+                const month = now.getMonth();
+                const monthName = now.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+                
+                const container = document.createElement('div');
+                container.style.padding = '20px';
+                container.style.fontFamily = 'Arial, sans-serif';
+                
+                const monthEntries = workHistory.filter(entry => {
+                    const entryDate = parseDEDateString(entry.date);
+                    return entryDate.getFullYear() === year && entryDate.getMonth() === month;
+                });
+                
+                const monthWork = monthEntries.filter(e => e.type === 'work').reduce((sum, e) => sum + (parseFloat(e.netto) || 0), 0);
+                const monthPause = monthEntries.filter(e => e.type === 'work').reduce((sum, e) => sum + (parseFloat(e.pause) || 0), 0);
+                const vacationCount = monthEntries.filter(e => e.type === 'vacation').length;
+                const sickCount = monthEntries.filter(e => e.type === 'sick').length;
+                const paidAbsence = monthEntries.filter(e => e.type !== 'work' && e.paid !== 'unpaid').reduce((sum, e) => sum + (parseFloat(e.hours) || (e.scope === 'half' ? (Number(settings.dailyHours) || 7) / 2 : Number(settings.dailyHours) || 7)), 0);
+                const monthlyBalance = monthWork + paidAbsence - getMonthlyTarget(year, month);
+                
+                container.innerHTML = buildDetailedReportHTML(`Monatsbericht ${monthName}`, `01.${String(month + 1).padStart(2, '0')}.${year}`, `${new Date(year, month + 1, 0).getDate()}.${String(month + 1).padStart(2, '0')}.${year}`, monthEntries);
+                
+                document.body.appendChild(container);
+                await exportToPDF(container, `Monatsbericht_${monthName.replace(/ /g, '_')}.pdf`);
+                container.remove();
+            }
+            
+            async function exportWeekPDF() {
+                const now = new Date();
+                const startOfWeek = new Date(now);
+                startOfWeek.setDate(now.getDate() - now.getDay() + 1);
+                const endOfWeek = new Date(startOfWeek);
+                endOfWeek.setDate(startOfWeek.getDate() + 6);
+                
+                const weekEntries = workHistory.filter(entry => {
+                    const entryDate = parseDEDateString(entry.date);
+                    return entryDate >= startOfWeek && entryDate <= endOfWeek;
+                });
+                
+                const weekWork = weekEntries.filter(e => e.type === 'work').reduce((sum, e) => sum + (parseFloat(e.netto) || 0), 0);
+                
+                const container = document.createElement('div');
+                container.style.padding = '20px';
+                container.innerHTML = buildDetailedReportHTML(
+                    'Wochenbericht',
+                    formatDateToDE(startOfWeek),
+                    formatDateToDE(endOfWeek),
+                    weekEntries
+                );
+                document.body.appendChild(container);
+                await exportToPDF(container, `Wochenbericht_${startOfWeek.toISOString().split('T')[0]}.pdf`);
+                container.remove();
+            }
+            
+            async function exportYearPDF() {
+                const year = new Date().getFullYear();
+                const yearEntries = workHistory.filter(entry => {
+                    const entryDate = parseDEDateString(entry.date);
+                    return entryDate.getFullYear() === year;
+                });
+                
+                const yearWork = yearEntries.filter(e => e.type === 'work').reduce((sum, e) => sum + (parseFloat(e.netto) || 0), 0);
+                const yearPause = yearEntries.filter(e => e.type === 'work').reduce((sum, e) => sum + (parseFloat(e.pause) || 0), 0);
+                
+                const container = document.createElement('div');
+                container.style.padding = '20px';
+                container.innerHTML = buildDetailedReportHTML(
+                    `Jahresbericht ${year}`,
+                    `01.01.${year}`,
+                    `31.12.${year}`,
+                    yearEntries
+                );
+                document.body.appendChild(container);
+                await exportToPDF(container, `Jahresbericht_${year}.pdf`);
+                container.remove();
+            }
+            
+            function showCustomRange() {
+                const div = document.getElementById('customDateRange');
+                div.style.display = div.style.display === 'none' ? 'block' : 'none';
+            }
+            
+            async function exportCustomPDF() {
+                const startDate = document.getElementById('startDate').value;
+                const endDate = document.getElementById('endDate').value;
+                if (!startDate || !endDate) {
+                    showToast("Bitte Start- und Enddatum auswählen!", 3000);
+                    return;
+                }
+                
+                const [startYear, startMonth, startDay] = startDate.split('-').map(Number);
+                const [endYear, endMonth, endDay] = endDate.split('-').map(Number);
+                const start = new Date(startYear, startMonth - 1, startDay);
+                const end = new Date(endYear, endMonth - 1, endDay);
+                if (end < start) {
+                    showToast("Das Enddatum liegt vor dem Startdatum", 3000);
+                    return;
+                }
+                
+                const filteredEntries = workHistory.filter(entry => {
+                    const entryDate = parseDEDateString(entry.date);
+                    return entryDate >= start && entryDate <= end;
+                });
+                
+                const totalWork = filteredEntries.filter(e => e.type === 'work').reduce((sum, e) => sum + (parseFloat(e.netto) || 0), 0);
+                
+                const container = document.createElement('div');
+                container.style.padding = '20px';
+                container.innerHTML = buildDetailedReportHTML(
+                    'Benutzerdefinierter Bericht',
+                    formatDateToDE(start),
+                    formatDateToDE(end),
+                    filteredEntries
+                );
+                document.body.appendChild(container);
+                await exportToPDF(container, `Bericht_${startDate}_bis_${endDate}.pdf`);
+                container.remove();
+            }
+            
+            async function exportFullPDF() {
+                const sortedEntries = [...workHistory].sort((a, b) => parseDEDateString(a.date) - parseDEDateString(b.date));
+                const firstDate = sortedEntries.length ? sortedEntries[0].date : formatDateToDE(new Date());
+                const lastDate = sortedEntries.length ? sortedEntries[sortedEntries.length - 1].date : formatDateToDE(new Date());
+                const container = document.createElement('div');
+                container.innerHTML = buildDetailedReportHTML(
+                    'Komplettbericht aller gespeicherten Arbeitszeiten',
+                    formatGermanReportDate(firstDate),
+                    formatGermanReportDate(lastDate),
+                    sortedEntries
+                );
+                document.body.appendChild(container);
+                await exportToPDF(container, `Arbeitszeiten_komplett_${new Date().toISOString().split('T')[0]}.pdf`);
+                container.remove();
+            }
+            
+            // ==================== EDIT MODAL ====================
+            function openEditModal(id) {
+                const entry = workHistory.find(e => String(e.id) === String(id));
+                if (!entry) return;
+                currentEditId = id;
+                let dateForInput = '';
+                if (entry.date) {
+                    const parts = entry.date.split('.');
+                    if (parts.length === 3) dateForInput = `${parts[2]}-${parts[1]}-${parts[0]}`;
+                }
+                document.getElementById('editDate').value = dateForInput;
+                document.getElementById('editType').value = entry.type;
+                document.getElementById('editStart').value = entry.startTime !== '-' ? entry.startTime : '08:00:00';
+                document.getElementById('editEnd').value = entry.endTime !== '-' ? entry.endTime : '17:00:00';
+                document.getElementById('editBrutto').value = entry.brutto || '';
+                document.getElementById('editPause').value = entry.pause || '';
+                document.getElementById('editNetto').value = entry.netto || '';
+                document.getElementById('editNote').value = entry.note || '';
+                document.getElementById('editAbsenceHours').value = entry.hours || '';
+                document.getElementById('editAbsencePaid').value = entry.paid || 'paid';
+                document.getElementById('editModal').style.display = 'flex';
+            }
+            
+            function saveEdit() {
+                if (currentEditId === null) return;
+                if (!confirm('Diesen bestehenden Eintrag ausdrücklich bearbeiten und überschreiben?')) return;
+                const dateStr = document.getElementById('editDate').value;
+                const parts = dateStr.split('-');
+                const formattedDate = `${parts[2]}.${parts[1]}.${parts[0]}`;
+                const type = document.getElementById('editType').value;
+                const startTime = document.getElementById('editStart').value;
+                const endTime = document.getElementById('editEnd').value;
+                const brutto = parseFloat(document.getElementById('editBrutto').value);
+                const pause = parseFloat(document.getElementById('editPause').value);
+                const netto = parseFloat(document.getElementById('editNetto').value);
+                const note = document.getElementById('editNote').value;
+                const absenceHours = parseFloat(document.getElementById('editAbsenceHours').value);
+                const absencePaid = document.getElementById('editAbsencePaid').value;
+                const index = workHistory.findIndex(e => String(e.id) === String(currentEditId));
+                if (index !== -1) {
+                    if (type === 'work') {
+                        workHistory[index] = { ...workHistory[index], date: formattedDate, type: type, startTime: startTime, endTime: endTime, brutto: isNaN(brutto) ? null : brutto.toFixed(2), pause: isNaN(pause) ? null : pause.toFixed(2), netto: isNaN(netto) ? null : netto.toFixed(2), note: note };
+                    } else {
+                        workHistory[index] = {
+                            ...workHistory[index],
+                            date: formattedDate,
+                            type: type,
+                            note: note,
+                            hours: isNaN(absenceHours) ? (Number(settings.dailyHours) || 7) : absenceHours,
+                            paid: absencePaid
+                        };
+                    }
+                    // Nach Bearbeitung neu sortieren
+                    workHistory.sort((a, b) => {
+                        const dateA = parseDEDateString(a.date);
+                        const dateB = parseDEDateString(b.date);
+                        return dateA - dateB;
+                    });
+                    saveData();
+                }
+                document.getElementById('editModal').style.display = 'none';
+                currentEditId = null;
+                updateAll();
+                showToast("Eintrag aktualisiert und sortiert", 2000);
+            }
+            
+            function updateAll() {
+                updateStats();
+                updateHistory();
+                renderCalendar();
+                setupMonthYearSelectors();
+                syncSelectedMonthControls();
+            }
+            
+            // ==================== ARBEITSZEIT FUNKTIONEN ====================
+            function startWork() {
+                if (isWorking) return;
+                workStartTime = new Date();
+                isWorking = true;
+                totalPauseToday = 0;
+                pauseSegmentsToday = [];
+                localStorage.setItem('totalPauseToday_v33', '0');
+                localStorage.setItem('pauseSegmentsToday_v33', '[]');
+                localStorage.setItem('activeWorkStart_v5', workStartTime.toISOString());
+                localStorage.setItem('isWorking_v5', 'true');
+                
+                document.getElementById('statusText').innerHTML = '<span class="status-indicator"></span> ▶ Arbeit läuft';
+                document.getElementById('statusSection').classList.add('status-working');
+                document.getElementById('startBtn').disabled = true;
+                document.getElementById('pauseBtn').disabled = false;
+                document.getElementById('stopBtn').disabled = false;
+                document.getElementById('resetBtn').disabled = false;
+                
+                if (workInterval) clearInterval(workInterval);
+                workInterval = setInterval(updateTimeDisplay, 1000);
+                updateTimeDisplay();
+                showToast("Arbeit gestartet", 2000);
+            }
+            
+            function startManualPause() {
+                if (isWorking && !isOnPause) {
+                    pauseStartTime = new Date();
+                    isOnPause = true;
+                    localStorage.setItem('pauseStartTime_v5', pauseStartTime.toISOString());
+                    localStorage.setItem('isOnPause_v5', 'true');
+                    
+                    document.getElementById('statusText').innerHTML = '<span class="status-indicator"></span> ⏸ PAUSE';
+                    document.getElementById('pauseTimerDisplay').style.display = 'block';
+                    document.getElementById('statusSection').classList.add('status-pause');
+                    document.getElementById('pauseBtn').disabled = true;
+                    
+                    if (pauseInterval) clearInterval(pauseInterval);
+                    pauseInterval = setInterval(() => {
+                        if (isOnPause && pauseStartTime) {
+                            document.getElementById('pauseTimer').textContent = formatTimeFromSeconds(Math.floor((new Date() - pauseStartTime) / 1000));
+                        }
+                        updateTimeDisplay();
+                    }, 1000);
+                    showToast("Pause gestartet", 2000);
+                }
+            }
+            
+            function resumeFromPause() {
+                if (isOnPause && pauseStartTime) {
+                    const pauseEnd = new Date();
+                    const pauseDurationHours = (pauseEnd - pauseStartTime) / 1000 / 3600;
+                    totalPauseToday += pauseDurationHours;
+                    pauseSegmentsToday.push({
+                        start: pauseStartTime.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+                        end: pauseEnd.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+                        durationHours: pauseDurationHours
+                    });
+                    localStorage.setItem('totalPauseToday_v33', String(totalPauseToday));
+                    localStorage.setItem('pauseSegmentsToday_v33', JSON.stringify(pauseSegmentsToday));
+                    
+                    isOnPause = false;
+                    clearInterval(pauseInterval);
+                    localStorage.removeItem('pauseStartTime_v5');
+                    localStorage.removeItem('isOnPause_v5');
+                    localStorage.removeItem('totalPauseToday_v33');
+                    localStorage.removeItem('pauseSegmentsToday_v33');
+                    
+                    document.getElementById('statusText').innerHTML = '<span class="status-indicator"></span> ▶ Arbeit läuft';
+                    document.getElementById('pauseTimerDisplay').style.display = 'none';
+                    document.getElementById('statusSection').classList.remove('status-pause');
+                    document.getElementById('pauseBtn').disabled = false;
+                    
+                    updateTimeDisplay();
+                    showToast("Weiterarbeit nach Pause", 2000);
+                }
+            }
+            
+            function stopWork() {
+                if (!workStartTime) return;
+                
+                const endTime = new Date();
+                const grossHours = (endTime - workStartTime) / 1000 / 3600;
+                let pauseHours = totalPauseToday;
+                if (isOnPause && pauseStartTime) {
+                    pauseHours += (endTime - pauseStartTime) / 1000 / 3600;
+                    pauseSegmentsToday.push({
+                        start: pauseStartTime.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+                        end: endTime.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+                        durationHours: (endTime - pauseStartTime) / 1000 / 3600
+                    });
+                }
+                if (autoPauseMode) pauseHours = Math.max(pauseHours, calculateAutoPause(grossHours));
+                const netHours = Math.max(0, grossHours - pauseHours);
+                
+                let note = prompt('Notiz für heute (optional):', '');
+                if (note === null) note = '';
+                note = note.substring(0, 100);
+                
+                const entry = {
+                    id: Date.now(),
+                    date: getTodayKey(),
+                    type: 'work',
+                    startTime: workStartTime.toLocaleTimeString('de-DE'),
+                    endTime: endTime.toLocaleTimeString('de-DE'),
+                    brutto: grossHours.toFixed(2),
+                    pause: pauseHours.toFixed(2),
+                    netto: netHours.toFixed(2),
+                    workSegments: [{ start: workStartTime.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), end: endTime.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) }],
+                    pauseSegments: pauseSegmentsToday.map(segment => ({ ...segment })),
+                    note: note
+                };
+                
+                workHistory.push(entry);
+                // Nach dem Hinzufügen sortieren
+                workHistory.sort((a, b) => {
+                    const dateA = parseDEDateString(a.date);
+                    const dateB = parseDEDateString(b.date);
+                    return dateA - dateB;
+                });
+                saveData();
+                
+                isWorking = false;
+                isOnPause = false;
+                clearInterval(workInterval);
+                clearInterval(pauseInterval);
+                workStartTime = null;
+                pauseStartTime = null;
+                totalPauseToday = 0;
+                
+                localStorage.removeItem('activeWorkStart_v5');
+                localStorage.removeItem('isWorking_v5');
+                localStorage.removeItem('pauseStartTime_v5');
+                localStorage.removeItem('isOnPause_v5');
+                localStorage.removeItem('totalPauseToday_v33');
+                localStorage.removeItem('totalPauseToday_v33');
+                
+                document.getElementById('statusText').innerHTML = '<span class="status-indicator"></span> Bereit zum Start';
+                document.getElementById('statusSection').classList.remove('status-working', 'status-pause');
+                document.getElementById('pauseTimerDisplay').style.display = 'none';
+                document.getElementById('startBtn').disabled = false;
+                document.getElementById('pauseBtn').disabled = true;
+                document.getElementById('stopBtn').disabled = true;
+                document.getElementById('resetBtn').disabled = true;
+                document.getElementById('grossTime').textContent = '00:00:00';
+                document.getElementById('pauseTotalTime').textContent = '00:00:00';
+                document.getElementById('netTime').textContent = '00:00:00';
+                
+                updateAll();
+                showToast(`Feierabend! Gearbeitet: ${netHours.toFixed(2)} Stunden`, 3000);
+            }
+            
+            function resetActiveWork() {
+                if (confirm('Möchten Sie die aktuelle Arbeitseinheit verwerfen?')) {
+                    isWorking = false;
+                    isOnPause = false;
+                    clearInterval(workInterval);
+                    clearInterval(pauseInterval);
+                    workStartTime = null;
+                    pauseStartTime = null;
+                    totalPauseToday = 0;
+                    
+                    localStorage.removeItem('activeWorkStart_v5');
+                    localStorage.removeItem('isWorking_v5');
+                    localStorage.removeItem('pauseStartTime_v5');
+                    localStorage.removeItem('isOnPause_v5');
+                    
+                    document.getElementById('statusText').innerHTML = '<span class="status-indicator"></span> Bereit zum Start';
+                    document.getElementById('statusSection').classList.remove('status-working', 'status-pause');
+                    document.getElementById('pauseTimerDisplay').style.display = 'none';
+                    document.getElementById('startBtn').disabled = false;
+                    document.getElementById('pauseBtn').disabled = true;
+                    document.getElementById('stopBtn').disabled = true;
+                    document.getElementById('resetBtn').disabled = true;
+                    document.getElementById('grossTime').textContent = '00:00:00';
+                    document.getElementById('pauseTotalTime').textContent = '00:00:00';
+                    document.getElementById('netTime').textContent = '00:00:00';
+                    
+                    updateAll();
+                    showToast("Timer zurückgesetzt", 2000);
+                }
+            }
+            
+            function addAbsence(type, displayName) {
+                const note = prompt(`Notiz für ${displayName}:`, '');
+                if (note !== null && note.length <= 100) {
+                    const entry = { id: Date.now(), date: getTodayKey(), type: type, startTime: '-', endTime: '-', note: note || '' };
+                    workHistory.push(entry);
+                    // Nach dem Hinzufügen sortieren
+                    workHistory.sort((a, b) => {
+                        const dateA = parseDEDateString(a.date);
+                        const dateB = parseDEDateString(b.date);
+                        return dateA - dateB;
+                    });
+                    saveData();
+                    updateAll();
+                    showToast(`${displayName} wurde erfasst`, 2000);
+                }
+            }
+            
+            // ==================== MANUELLER EINTRAG ====================
+            function calculateNetto() {
+                const brutto = parseFloat(document.getElementById('manualBrutto').value);
+                let pause = parseFloat(document.getElementById('manualPause').value);
+                if (!isNaN(brutto)) {
+                    if (isNaN(pause)) { pause = calculateAutoPause(brutto); document.getElementById('manualPause').value = pause.toFixed(2); }
+                    document.getElementById('manualNetto').value = Math.max(0, brutto - pause).toFixed(2);
+                }
+            }
+            
+            function saveManualEntry() {
+                let dateValue = document.getElementById('manualDate').value;
+                const type = document.getElementById('manualType').value;
+                const startTime = document.getElementById('manualStart').value;
+                const endTime = document.getElementById('manualEnd').value;
+                let brutto = parseFloat(document.getElementById('manualBrutto').value);
+                let pause = parseFloat(document.getElementById('manualPause').value);
+                let netto = parseFloat(document.getElementById('manualNetto').value);
+                const note = document.getElementById('manualNote').value;
+                
+                if (!dateValue) { const d = new Date(); dateValue = d.toISOString().slice(0, 10); }
+                const parts = dateValue.split('-');
+                const formattedDate = `${parts[2]}.${parts[1]}.${parts[0]}`;
+                
+                let entry;
+                if (type === 'work') {
+                    if (isNaN(brutto)) { alert('Bitte Brutto-Stunden eingeben!'); return; }
+                    if (isNaN(pause)) pause = calculateAutoPause(brutto);
+                    if (isNaN(netto)) netto = Math.max(0, brutto - pause);
+                    const manualStartValue = normalizeTimeString(startTime) || '08:00:00';
+                    const manualEndValue = normalizeTimeString(endTime) || '17:00:00';
+                    entry = { id: Date.now(), date: formattedDate, type: type, startTime: manualStartValue, endTime: manualEndValue, brutto: brutto.toFixed(2), pause: pause.toFixed(2), netto: netto.toFixed(2), workSegments: [{ start: manualStartValue, end: manualEndValue }], pauseSegments: [], note: note || '' };
+                } else {
+                    entry = { id: Date.now(), date: formattedDate, type: type, startTime: '-', endTime: '-', note: note || '' };
+                }
+                
+                workHistory.push(entry);
+                // Nach dem Hinzufügen sortieren
+                workHistory.sort((a, b) => {
+                    const dateA = parseDEDateString(a.date);
+                    const dateB = parseDEDateString(b.date);
+                    return dateA - dateB;
+                });
+                saveData();
+                updateAll();
+                
+                document.getElementById('manualDate').value = '';
+                document.getElementById('manualStart').value = '08:00:00';
+                document.getElementById('manualEnd').value = '17:00:00';
+                document.getElementById('manualBrutto').value = '';
+                document.getElementById('manualPause').value = '';
+                document.getElementById('manualNetto').value = '';
+                document.getElementById('manualNote').value = '';
+                showToast("Eintrag gespeichert und sortiert", 2000);
+            }
+            
+            function clearManualForm() {
+                document.getElementById('manualDate').value = '';
+                document.getElementById('manualStart').value = '08:00:00';
+                document.getElementById('manualEnd').value = '17:00:00';
+                document.getElementById('manualBrutto').value = '';
+                document.getElementById('manualPause').value = '';
+                document.getElementById('manualNetto').value = '';
+                document.getElementById('manualNote').value = '';
+                showToast("Formular geleert", 1500);
+            }
+            
+            // ==================== BACKUP FUNKTIONEN ====================
+            function createBackup() {
+                const backup = { version: APP_VERSION, exportDate: new Date().toISOString(), workHistory: workHistory, settings: { ...settings, autoPauseMode: autoPauseMode, currentFormula: currentFormula } };
+                const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `arbeitszeiten_backup_${new Date().toISOString().split('T')[0]}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast("Backup erstellt!", 2000);
+            }
+            
+            function restoreBackup() {
+                const input = document.createElement('input');
+                input.type = 'file';
+                input.accept = '.json';
+                input.onchange = e => {
+                    const file = e.target.files[0];
+                    const reader = new FileReader();
+                    reader.onload = event => {
+                        try {
+                            const data = JSON.parse(event.target.result);
+                            if (data.workHistory && Array.isArray(data.workHistory)) {
+                                if (confirm('Möchten Sie Ihre aktuellen Daten mit dem Backup ersetzen?')) {
+                                    workHistory = data.workHistory;
+                                    // Nach Wiederherstellung sortieren
+                                    workHistory.sort((a, b) => {
+                                        const dateA = parseDEDateString(a.date);
+                                        const dateB = parseDEDateString(b.date);
+                                        return dateA - dateB;
+                                    });
+                                    if (data.settings) {
+                                        settings = { ...settings, ...data.settings };
+                                        if (data.settings.autoPauseMode !== undefined) autoPauseMode = data.settings.autoPauseMode;
+                                        if (data.settings.currentFormula) currentFormula = data.settings.currentFormula;
+                                    }
+                                    saveData();
+                                    updateAll();
+                                    showToast("Backup wiederhergestellt und sortiert!", 2000);
+                                }
+                            } else { alert('Ungültige Backup-Datei!'); }
+                        } catch (error) { alert('Fehler beim Lesen der Backup-Datei!'); }
+                    };
+                    reader.readAsText(file);
+                };
+                input.click();
+            }
+            
+            function exportData() {
+                const data = { exportDate: new Date().toISOString(), workHistory: workHistory, settings: { ...settings, autoPauseMode: autoPauseMode, currentFormula: currentFormula } };
+                const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `arbeitszeiten_export_${new Date().toISOString().split('T')[0]}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast("Daten exportiert!", 2000);
+            }
+            
+            function importData() {
+                const input = document.createElement('input');
+                input.type = 'file';
+                input.accept = '.json';
+                input.onchange = e => {
+                    const file = e.target.files[0];
+                    const reader = new FileReader();
+                    reader.onload = event => {
+                        try {
+                            const data = JSON.parse(event.target.result);
+                            if (data.workHistory && Array.isArray(data.workHistory)) {
+                                if (confirm('Importierte Daten zu bestehenden HINZUFÜGEN? (OK = hinzufügen, Abbrechen = ersetzen)')) {
+                                    workHistory = [...workHistory, ...data.workHistory];
+                                } else if (confirm('Bestehende Daten ERSETZEN?')) {
+                                    workHistory = data.workHistory;
+                                }
+                                // Nach Import sortieren
+                                workHistory.sort((a, b) => {
+                                    const dateA = parseDEDateString(a.date);
+                                    const dateB = parseDEDateString(b.date);
+                                    return dateA - dateB;
+                                });
+                                if (data.settings) {
+                                    settings = { ...settings, ...data.settings };
+                                    if (data.settings.autoPauseMode !== undefined) autoPauseMode = data.settings.autoPauseMode;
+                                    if (data.settings.currentFormula) currentFormula = data.settings.currentFormula;
+                                }
+                                saveData();
+                                updateAll();
+                                showToast("Daten importiert und sortiert!", 2000);
+                            } else { alert('Ungültige Datei!'); }
+                        } catch (error) { alert('Fehler beim Import!'); }
+                    };
+                    reader.readAsText(file);
+                };
+                input.click();
+            }
+            
+            function yearlyCleanup() {
+                if (confirm('⚠️ Jahres-Cleanup: Möchten Sie vorher ein Backup herunterladen?')) {
+                    createBackup();
+                }
+                if (confirm('⚠️ ACHTUNG! Dieser Vorgang löscht Einträge, die älter als 1 Jahr sind. Alle Daten bleiben durch das Backup geschützt. Fortfahren?')) {
+                    const oneYearAgo = new Date();
+                    oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
+                    const beforeCount = workHistory.length;
+                    workHistory = workHistory.filter(entry => { const entryDate = parseDEDateString(entry.date); return entryDate >= oneYearAgo; });
+                    saveData();
+                    updateAll();
+                    showToast(`✅ Cleanup: ${beforeCount - workHistory.length} alte Einträge gelöscht`, 3000);
+                }
+            }
+            
+            function togglePauseMode() {
+                autoPauseMode = !autoPauseMode;
+                localStorage.setItem('autoPauseMode_v5', autoPauseMode);
+                document.getElementById('pauseModeDisplay').innerHTML = autoPauseMode ? '🔄 Automatisch' : '👆 Manuell';
+                updateTimeDisplay();
+                showToast(autoPauseMode ? "Automatischer Pausenmodus aktiv" : "Manueller Pausenmodus aktiv", 2000);
+            }
+            
+            function updateCurrentTime() {
+                document.getElementById('currentTime').textContent = new Date().toLocaleTimeString('de-DE');
+            }
+
+            function openSettingsModal() {
+                document.getElementById('settingFirstName').value = settings.firstName || '';
+                document.getElementById('settingLastName').value = settings.lastName || '';
+                document.getElementById('settingCompany').value = settings.company || '';
+                document.getElementById('settingPersonnelNumber').value = settings.personnelNumber || '';
+                document.getElementById('settingDepartment').value = settings.department || '';
+                document.getElementById('settingWeeklyHours').value = settings.weeklyHours || 35;
+                document.getElementById('settingDailyHours').value = settings.dailyHours || 7;
+                document.getElementById('settingWorkdays').value = settings.workdays || 5;
+                document.getElementById('settingTargetMode').value = settings.targetMode || 'calendar';
+                document.getElementById('settingFixedMonthlyTarget').value = settings.fixedMonthlyTarget || 151.6;
+                document.getElementById('settingStartingBalance').value = settings.startingBalance || 0;
+                document.getElementById('settingState').value = settings.state || '';
+                document.getElementById('settingEffectiveDate').value = formatDateToISO(settings.effectiveDate || getTodayKey());
+                document.getElementById('settingsModal').style.display = 'flex';
+            }
+
+            function formatDateToISO(deDate) {
+                const parts = String(deDate).split('.');
+                if (parts.length === 3) return `${parts[2]}-${parts[1]}-${parts[0]}`;
+                return String(deDate);
+            }
+
+            function saveSettings() {
+                const effectiveDate = document.getElementById('settingEffectiveDate').value;
+                settings = {
+                    ...settings,
+                    firstName: document.getElementById('settingFirstName').value.trim(),
+                    lastName: document.getElementById('settingLastName').value.trim(),
+                    company: document.getElementById('settingCompany').value.trim(),
+                    personnelNumber: document.getElementById('settingPersonnelNumber').value.trim(),
+                    department: document.getElementById('settingDepartment').value.trim(),
+                    weeklyHours: Math.max(1, parseFloat(document.getElementById('settingWeeklyHours').value) || 35),
+                    dailyHours: Math.max(1, parseFloat(document.getElementById('settingDailyHours').value) || 7),
+                    workdays: Math.min(7, Math.max(1, parseInt(document.getElementById('settingWorkdays').value, 10) || 5)),
+                    targetMode: document.getElementById('settingTargetMode').value,
+                    fixedMonthlyTarget: Math.max(1, parseFloat(document.getElementById('settingFixedMonthlyTarget').value) || 151.6),
+                    startingBalance: parseFloat(document.getElementById('settingStartingBalance').value) || 0,
+                    state: document.getElementById('settingState').value,
+                    effectiveDate: effectiveDate ? `${effectiveDate.split('-')[2]}.${effectiveDate.split('-')[1]}.${effectiveDate.split('-')[0]}` : getTodayKey(),
+                    trackingStartDate: effectiveDate ? `${effectiveDate.split('-')[2]}.${effectiveDate.split('-')[1]}.${effectiveDate.split('-')[0]}` : getTodayKey()
+                };
+                saveData();
+                document.getElementById('settingsModal').style.display = 'none';
+                updateAll();
+                showToast("Einstellungen dauerhaft gespeichert", 2500);
+            }
+
+            function openAbsenceModal(type) {
+                document.getElementById('absenceModal').style.display = 'flex';
+                document.getElementById('absenceType').value = type || 'vacation';
+                document.getElementById('absenceStartDate').value = new Date().toISOString().slice(0, 10);
+                document.getElementById('absenceEndDate').value = document.getElementById('absenceStartDate').value;
+                document.getElementById('absenceScope').value = 'full';
+                document.getElementById('absencePaid').value = 'paid';
+                document.getElementById('absenceNote').value = '';
+            }
+
+            function saveAbsence() {
+                const type = document.getElementById('absenceType').value;
+                const startValue = document.getElementById('absenceStartDate').value;
+                const endValue = document.getElementById('absenceEndDate').value;
+                const scope = document.getElementById('absenceScope').value;
+                const paid = document.getElementById('absencePaid').value;
+                const individualHours = parseFloat(document.getElementById('absenceHoursInput').value) || (Number(settings.dailyHours) || 7);
+                const note = document.getElementById('absenceNote').value.trim().substring(0, 100);
+                if (!startValue || !endValue) { showToast("Bitte Start- und Enddatum auswählen", 3000); return; }
+                const start = new Date(startValue + 'T00:00:00');
+                const end = new Date(endValue + 'T00:00:00');
+                if (end < start) { showToast("Das Enddatum liegt vor dem Startdatum", 3000); return; }
+
+                const entries = [];
+                for (let cursor = new Date(start); cursor <= end; cursor.setDate(cursor.getDate() + 1)) {
+                    const weekday = cursor.getDay();
+                    if (weekday === 0 || weekday === 6) continue;
+                    const hours = scope === 'full'
+                        ? (Number(settings.dailyHours) || 7)
+                        : scope === 'half'
+                            ? (Number(settings.dailyHours) || 7) / 2
+                            : individualHours;
+                    entries.push(normalizeEntry({
+                        id: Date.now() + entries.length,
+                        date: formatDateToDE(cursor),
+                        type,
+                        hours,
+                        paid,
+                        scope,
+                        note
+                    }));
+                }
+                if (!entries.length) { showToast("Der gewählte Zeitraum enthält keine Arbeitstage", 3000); return; }
+                workHistory.push(...entries);
+                workHistory.sort((a, b) => parseDEDateString(a.date) - parseDEDateString(b.date));
+                saveData();
+                document.getElementById('absenceModal').style.display = 'none';
+                updateAll();
+                showToast(`${entries.length} Abwesenheitstag/e erfasst`, 2500);
+            }
+
+            function savePauseSettings() {
+                settings.pauseRule = document.getElementById('pauseRuleSelect').value;
+                settings.companyPauseThreshold = parseInt(document.getElementById('companyPauseThreshold').value, 10) || 7;
+                settings.pauseMinutes = document.getElementById('pauseMinutesSelect').value;
+                settings.individualPauseMinutes = Math.max(0, parseInt(document.getElementById('individualPauseMinutes').value, 10) || 0);
+                autoPauseMode = settings.pauseRule !== 'manual';
+                localStorage.setItem('pauseSettings_v33', JSON.stringify({
+                    pauseRule: settings.pauseRule,
+                    companyPauseThreshold: settings.companyPauseThreshold,
+                    pauseMinutes: settings.pauseMinutes,
+                    individualPauseMinutes: settings.individualPauseMinutes
+                }));
+                saveData();
+                document.getElementById('pauseModeDisplay').innerHTML = autoPauseMode ? '🔄 Automatisch' : '👆 Manuell';
+                updateTimeDisplay();
+                showToast("Pausenregel gespeichert", 2000);
+            }
+
+            function setMonthlyTargetModel(model, individualValue) {
+                settings.monthlyTargetSnapshots = settings.monthlyTargetSnapshots || {};
+                const now = new Date();
+
+                // Preserve the target of every already completed month before changing the model.
+                for (const entry of workHistory) {
+                    const date = parseDEDateString(entry.date);
+                    if (Number.isNaN(date.getTime())) continue;
+                    const monthStart = new Date(date.getFullYear(), date.getMonth(), 1);
+                    if (monthStart < new Date(now.getFullYear(), now.getMonth(), 1)) {
+                        const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+                        if (settings.monthlyTargetSnapshots[key] == null) {
+                            settings.monthlyTargetSnapshots[key] = getMonthlyTarget(date.getFullYear(), date.getMonth());
+                        }
+                    }
+                }
+
+                settings.monthlyTargetModel = model;
+                settings.targetMode = 'fixed';
+                settings.individualMonthlyTarget = Number(individualValue) || 151.6;
+                if (model === '151.6') settings.fixedMonthlyTarget = 151.6;
+                else if (model === '160') settings.fixedMonthlyTarget = 160;
+                else if (model === '173.33') settings.fixedMonthlyTarget = 173.33;
+                else if (model === 'individual') settings.fixedMonthlyTarget = settings.individualMonthlyTarget;
+                saveData();
+                updateAll();
+                updateMonthlyModelButtons();
+            }
+
+            function updateMonthlyModelButtons() {
+                document.querySelectorAll('.monthly-model-btn').forEach(button => {
+                    button.classList.toggle('active', button.dataset.model === String(settings.monthlyTargetModel));
+                });
+            }
+
+            let balanceEditField = 'totalOvertimeAccount';
+
+            function openBalanceModal(field) {
+                balanceEditField = field || 'totalOvertimeAccount';
+                const titles = {
+                    monthlyOvertime: 'Monatliche Überstunden bearbeiten',
+                    monthlyUndertime: 'Monatliche Minusstunden bearbeiten',
+                    previousMonthCarry: 'Übertrag aus dem Vormonat bearbeiten',
+                    totalOvertimeAccount: 'Gesamtes Überstundenkonto bearbeiten'
+                };
+                document.getElementById('balanceModalTitle').textContent = '✏️ ' + (titles[field] || titles.totalOvertimeAccount);
+                document.getElementById('balanceDate').value = new Date().toISOString().slice(0, 10);
+                document.getElementById('balanceHours').value = '0';
+                document.getElementById('balanceMinutes').value = '0';
+                document.getElementById('balanceReason').value = '';
+                renderBalanceCorrections();
+                document.getElementById('balanceModal').style.display = 'flex';
+            }
+
+            function renderBalanceCorrections() {
+                const list = document.getElementById('balanceCorrectionList');
+                const corrections = Array.isArray(settings.balanceCorrections) ? settings.balanceCorrections : [];
+                if (!corrections.length) {
+                    list.innerHTML = 'Keine manuellen Korrekturen';
+                    return;
+                }
+                list.innerHTML = corrections.map((correction, index) =>
+                    `<div style="display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--border);padding:5px 0;">
+                        <span>${escapeHtml(correction.date || '')} | ${Number(correction.amount || 0).toFixed(2)} h | ${escapeHtml(correction.reason || '')}</span>
+                        <button type="button" class="action-btn delete-correction-btn" data-index="${index}" aria-label="Diese Korrektur löschen">🗑</button>
+                    </div>`
+                ).join('');
+                document.querySelectorAll('.delete-correction-btn').forEach(button => {
+                    button.addEventListener('click', function() {
+                        if (!confirm('Diese einzelne manuelle Korrektur löschen?')) return;
+                        settings.balanceCorrections.splice(parseInt(this.dataset.index, 10), 1);
+                        saveData();
+                        renderBalanceCorrections();
+                        updateAll();
+                        showToast("Manuelle Korrektur gelöscht", 2000);
+                    });
+                });
+            }
+
+            function saveBalanceCorrection() {
+                const action = document.getElementById('balanceAction').value;
+                const dateValue = document.getElementById('balanceDate').value;
+                const reason = document.getElementById('balanceReason').value.trim().substring(0, 200);
+                const hours = parseFloat(document.getElementById('balanceHours').value) || 0;
+                const minutes = parseFloat(document.getElementById('balanceMinutes').value) || 0;
+                const enteredValue = hours + (minutes / 60);
+                if (!dateValue) {
+                    showToast("Bitte ein Datum für die Korrektur auswählen", 3000);
+                    return;
+                }
+                const parts = dateValue.split('-');
+                const date = `${parts[2]}.${parts[1]}.${parts[0]}`;
+                settings.balanceCorrections = Array.isArray(settings.balanceCorrections) ? settings.balanceCorrections : [];
+
+                if (action === 'startingBalance') {
+                    settings.startingBalance = enteredValue;
+                    settings.balanceCorrections.push({ date, amount: 0, reason: reason || 'Anfangssaldo gesetzt', type: 'startingBalance', value: enteredValue });
+                } else {
+                    let amount = enteredValue;
+                    if (action === 'subtract') amount = -Math.abs(enteredValue);
+                    if (action === 'add') amount = Math.abs(enteredValue);
+                    if (action === 'set') {
+                        const displayed = parseFloat((document.getElementById(balanceEditField) || { textContent: '0' }).textContent) || 0;
+                        amount = enteredValue - displayed;
+                    }
+                    settings.balanceCorrections.push({ date, amount, reason: reason || 'Manuelle Arbeitszeitkontenkorrektur', type: action, field: balanceEditField });
+                }
+                saveData();
+                document.getElementById('balanceModal').style.display = 'none';
+                updateAll();
+                showToast("Arbeitszeitkonto korrigiert", 2500);
+            }
+
+            function deleteAllBalanceCorrections() {
+                if (!confirm('Alle manuellen Korrekturbuchungen wirklich löschen? Gespeicherte Arbeitszeiten bleiben erhalten.')) return;
+                settings.balanceCorrections = [];
+                saveData();
+                renderBalanceCorrections();
+                updateAll();
+                showToast("Manuelle Korrekturen gelöscht", 2500);
+            }
+
+            function resetBalanceAccount() {
+                if (!confirm('Das Arbeitszeitkonto auf null zurücksetzen? Arbeitszeiten, Arbeitsbeginn, Arbeitsende und Pausen werden nicht gelöscht.')) return;
+                settings.startingBalance = 0;
+                settings.balanceCorrections = [];
+                saveData();
+                document.getElementById('balanceModal').style.display = 'none';
+                updateAll();
+                showToast("Arbeitszeitkonto auf null zurückgesetzt", 2500);
+            }
+
+            function setupMonthYearSelectors() {
+                const monthSelect = document.getElementById('calendarMonthSelect');
+                const yearSelect = document.getElementById('calendarYearSelect');
+                const monthNames = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+                monthSelect.innerHTML = monthNames.map((name, index) => `<option value="${index}">${name}</option>`).join('');
+                const years = new Set([new Date().getFullYear()]);
+                workHistory.forEach(entry => {
+                    const d = parseDEDateString(entry.date);
+                    if (!Number.isNaN(d.getTime())) years.add(d.getFullYear());
+                });
+                const sortedYears = [...years].sort((a, b) => b - a);
+                yearSelect.innerHTML = sortedYears.map(year => `<option value="${year}">${year}</option>`).join('');
+                monthSelect.value = String(currentCalendarMonth);
+                yearSelect.value = String(currentCalendarYear);
+            }
+            
+            // ==================== EVENT LISTENER ====================
+            document.getElementById('startBtn').addEventListener('click', startWork);
+            document.getElementById('pauseBtn').addEventListener('click', startManualPause);
+            document.getElementById('resumeWorkBtn').addEventListener('click', resumeFromPause);
+            document.getElementById('stopBtn').addEventListener('click', stopWork);
+            document.getElementById('resetBtn').addEventListener('click', resetActiveWork);
+            document.getElementById('vacationBtn').addEventListener('click', () => openAbsenceModal('vacation'));
+            document.getElementById('sickBtn').addEventListener('click', () => openAbsenceModal('sick'));
+            document.getElementById('holidayBtn').addEventListener('click', () => openAbsenceModal('holiday'));
+            document.getElementById('absentBtn').addEventListener('click', () => openAbsenceModal('absent'));
+            document.getElementById('saveAbsenceBtn').addEventListener('click', saveAbsence);
+            document.getElementById('closeAbsenceBtn').addEventListener('click', () => { document.getElementById('absenceModal').style.display = 'none'; });
+            document.getElementById('settingsBtn').addEventListener('click', openSettingsModal);
+            document.getElementById('saveSettingsBtn').addEventListener('click', saveSettings);
+            document.getElementById('closeSettingsBtn').addEventListener('click', () => { document.getElementById('settingsModal').style.display = 'none'; });
+            document.getElementById('pauseRuleSelect').addEventListener('change', savePauseSettings);
+            document.getElementById('companyPauseThreshold').addEventListener('change', savePauseSettings);
+            document.getElementById('pauseMinutesSelect').addEventListener('change', savePauseSettings);
+            document.getElementById('individualPauseMinutes').addEventListener('change', savePauseSettings);
+            document.getElementById('calendarMonthSelect').addEventListener('change', function() {
+                currentCalendarMonth = parseInt(this.value, 10);
+                selectedMonthKey = `${currentCalendarYear}-${String(currentCalendarMonth + 1).padStart(2, '0')}`;
+                renderCalendar();
+                updateStats();
+            });
+            document.getElementById('calendarYearSelect').addEventListener('change', function() {
+                currentCalendarYear = parseInt(this.value, 10);
+                selectedMonthKey = `${currentCalendarYear}-${String(currentCalendarMonth + 1).padStart(2, '0')}`;
+                renderCalendar();
+                updateStats();
+            });
+            document.getElementById('togglePauseMode').addEventListener('click', togglePauseMode);
+            document.querySelectorAll('.monthly-model-btn').forEach(button => {
+                button.addEventListener('click', function() {
+                    const model = this.dataset.model;
+                    if (model === 'individual') {
+                        document.getElementById('individualModelInput').style.display = 'block';
+                        const individualValue = parseFloat(document.getElementById('individualMonthlyTarget').value) || 151.6;
+                        setMonthlyTargetModel('individual', individualValue);
+                        showToast("Individuelles Monatsmodell gespeichert", 2000);
+                    } else {
+                        document.getElementById('individualModelInput').style.display = 'none';
+                        const value = model === '151.6' ? 151.6 : model === '160' ? 160 : 173.33;
+                        setMonthlyTargetModel(model, value);
+                        showToast(`Monatsziel: ${value.toFixed(2)} h`, 1500);
+                    }
+                });
+            });
+            document.getElementById('individualMonthlyTarget').addEventListener('change', function() {
+                if (settings.monthlyTargetModel === 'individual') setMonthlyTargetModel('individual', parseFloat(this.value) || 151.6);
+            });
+            document.querySelectorAll('.edit-balance-btn').forEach(button => {
+                button.addEventListener('click', () => openBalanceModal(button.dataset.field));
+            });
+            document.getElementById('saveBalanceBtn').addEventListener('click', saveBalanceCorrection);
+            document.getElementById('deleteBalanceCorrectionsBtn').addEventListener('click', deleteAllBalanceCorrections);
+            document.getElementById('resetBalanceBtn').addEventListener('click', resetBalanceAccount);
+            document.getElementById('closeBalanceBtn').addEventListener('click', () => { document.getElementById('balanceModal').style.display = 'none'; });
+            document.getElementById('calculateNettoBtn').addEventListener('click', calculateNetto);
+            document.getElementById('saveManualEntryBtn').addEventListener('click', saveManualEntry);
+            document.getElementById('clearManualFormBtn').addEventListener('click', clearManualForm);
+            document.getElementById('saveEditBtn').addEventListener('click', saveEdit);
+            document.getElementById('closeModalBtn').addEventListener('click', () => { document.getElementById('editModal').style.display = 'none'; currentEditId = null; });
+            document.getElementById('backupBtn').addEventListener('click', createBackup);
+            document.getElementById('restoreBackupBtn').addEventListener('click', restoreBackup);
+            document.getElementById('exportDataBtn').addEventListener('click', exportData);
+            document.getElementById('importDataBtn').addEventListener('click', importData);
+            document.getElementById('yearlyCleanupBtn').addEventListener('click', yearlyCleanup);
+            document.getElementById('prevMonthBtn').addEventListener('click', prevMonth);
+            document.getElementById('nextMonthBtn').addEventListener('click', nextMonth);
+            document.getElementById('todayMonthBtn').addEventListener('click', todayMonth);
+            document.getElementById('sortDataBtn').addEventListener('click', sortHistoryChronologically);
+            
+            // PDF Export Event Listener
+            document.getElementById('exportMonthPDF').addEventListener('click', exportMonthPDF);
+            document.getElementById('exportWeekPDF').addEventListener('click', exportWeekPDF);
+            document.getElementById('exportYearPDF').addEventListener('click', exportYearPDF);
+            document.getElementById('exportCustomPDF').addEventListener('click', showCustomRange);
+            document.getElementById('exportFullPDF').addEventListener('click', exportFullPDF);
+            document.getElementById('applyCustomRange').addEventListener('click', exportCustomPDF);
+            
+            // ==================== WIEDERHERSTELLUNG NACH RELOAD ====================
+            const savedWorkStart = localStorage.getItem('activeWorkStart_v5');
+            const savedIsWorking = localStorage.getItem('isWorking_v5') === 'true';
+            const savedPauseStart = localStorage.getItem('pauseStartTime_v5');
+            const savedIsOnPause = localStorage.getItem('isOnPause_v5') === 'true';
+            
+            if (savedIsWorking && savedWorkStart) {
+                workStartTime = new Date(savedWorkStart);
+                isWorking = true;
+                if (savedIsOnPause && savedPauseStart) {
+                    pauseStartTime = new Date(savedPauseStart);
+                    isOnPause = true;
+                    document.getElementById('statusText').innerHTML = '<span class="status-indicator"></span> ⏸ PAUSE';
+                    document.getElementById('statusSection').classList.add('status-pause');
+                    document.getElementById('pauseTimerDisplay').style.display = 'block';
+                    document.getElementById('pauseBtn').disabled = true;
+                    pauseInterval = setInterval(() => {
+                        if (isOnPause && pauseStartTime) document.getElementById('pauseTimer').textContent = formatTimeFromSeconds(Math.floor((new Date() - pauseStartTime) / 1000));
+                        updateTimeDisplay();
+                    }, 1000);
+                } else {
+                    document.getElementById('statusText').innerHTML = '<span class="status-indicator"></span> ▶ Arbeit läuft';
+                    document.getElementById('statusSection').classList.add('status-working');
+                    document.getElementById('pauseBtn').disabled = false;
+                }
+                document.getElementById('startBtn').disabled = true;
+                document.getElementById('stopBtn').disabled = false;
+                document.getElementById('resetBtn').disabled = false;
+                workInterval = setInterval(updateTimeDisplay, 1000);
+                updateTimeDisplay();
+            }
+            
+            // ==================== INIT ====================
+            loadData();
+            document.getElementById('pauseRuleSelect').value = settings.pauseRule || 'legal';
+            document.getElementById('companyPauseThreshold').value = String(settings.companyPauseThreshold || 7);
+            document.getElementById('pauseMinutesSelect').value = String(settings.pauseMinutes || 30);
+            document.getElementById('individualPauseMinutes').value = String(settings.individualPauseMinutes || 30);
+            document.getElementById('individualMonthlyTarget').value = String(settings.individualMonthlyTarget || 151.6);
+            document.getElementById('individualModelInput').style.display = (settings.monthlyTargetModel === 'individual') ? 'block' : 'none';
+            updateMonthlyModelButtons();
+            document.getElementById('pauseModeDisplay').innerHTML = autoPauseMode ? '🔄 Automatisch' : '👆 Manuell';
+            setupMonthYearSelectors();
+            setInterval(updateCurrentTime, 1000);
+            setInterval(() => {
+                const now = new Date();
+                if (now.getFullYear() !== currentCalendarYear || now.getMonth() !== currentCalendarMonth) {
+                    ensureArchive();
+                    currentCalendarYear = now.getFullYear();
+                    currentCalendarMonth = now.getMonth();
+                    syncSelectedMonthControls();
+                    setupMonthYearSelectors();
+                    renderCalendar();
+                    updateStats();
+                    showToast("Neuer Monat erkannt", 2500);
+                }
+            }, 60000);
+            updateCurrentTime();
+            updateAll();
+        })();
+    </script>
+</body>
+</html>
