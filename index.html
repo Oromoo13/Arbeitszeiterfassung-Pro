@@ -1,4 +1,4 @@
-<!DOCTYPE html> html>
+<!DOCTYPE html>
 <html lang="de">
 <head>
     <meta charset="UTF-8">
@@ -175,6 +175,81 @@
             .btn { padding: 10px; font-size: 0.8rem; }
             .calendar-day { min-height: 60px; padding: 5px; }
             .calendar-day .day-number { font-size: 0.9rem; }
+        }
+
+        html, body { max-width: 100%; overflow-x: hidden; }
+        .container, .card, .card-body, .card-header, .table-wrapper { min-width: 0; }
+        .table-wrapper { max-width: 100%; -webkit-overflow-scrolling: touch; }
+        .table-wrapper table { min-width: 760px; }
+        .calendar-nav { flex-wrap: wrap; }
+        .calendar-nav select { min-width: 100px; max-width: 100%; }
+        .pdf-export-group > * { min-width: 0; }
+        .form-group input, .form-group select { max-width: 100%; }
+
+        @media (max-width: 768px) {
+            body { padding: 8px; }
+            .container { width: 100%; }
+            .card { border-radius: 12px; margin-bottom: 12px; }
+            .card-header, .card-body { padding: 14px; }
+            .card-header h1 { font-size: 1.2rem; line-height: 1.35; }
+            .card-header p { font-size: 0.78rem; line-height: 1.4; }
+            .version-badge, .security-badge { margin: 4px 4px 0 0; }
+
+            .pdf-export-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+            .pdf-export-group > span { grid-column: 1 / -1; }
+            .pdf-btn, .tool-btn { min-height: 44px; justify-content: center; padding: 9px 8px; font-size: 0.78rem; }
+            .toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+
+            .current-time { font-size: clamp(1.7rem, 8vw, 2.2rem); margin: 10px 0; }
+            .status-section { padding: 14px 8px; }
+            .time-detail { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+            .time-box { min-width: 0; padding: 9px 4px; }
+            .time-box .label { font-size: 0.65rem; }
+            .time-box .value { font-size: clamp(0.82rem, 3.8vw, 1.05rem); }
+
+            .button-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+            .button-grid .btn { min-height: 48px; padding: 9px 6px; font-size: 0.78rem; }
+            .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+            .stat-card { min-width: 0; padding: 10px 6px; overflow-wrap: anywhere; }
+            .stat-card h4 { font-size: 0.68rem; line-height: 1.3; }
+            .stat-card .value { font-size: clamp(0.95rem, 4vw, 1.12rem); }
+            .edit-balance-btn { padding: 3px; margin: 0; }
+
+            .calendar-header { padding: 10px; align-items: flex-start; }
+            .calendar-header h3 { width: 100%; font-size: 0.95rem; }
+            .calendar-nav { width: 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+            .calendar-nav .btn { min-height: 40px; padding: 5px; font-size: 0.75rem; }
+            .calendar-nav select { min-width: 0; width: 100%; font-size: 0.75rem; }
+            .calendar-grid { gap: 3px; padding: 5px; }
+            .calendar-weekday { padding: 6px 1px; font-size: 0.65rem; }
+            .calendar-day { min-width: 0; min-height: 56px; padding: 4px 1px; overflow: hidden; }
+            .calendar-day .day-number { font-size: 0.82rem; }
+            .calendar-day .day-hours { font-size: 0.58rem; overflow-wrap: anywhere; }
+            .calendar-day .day-icons { font-size: 0.68rem; }
+            .calendar-day .day-pause { font-size: 0.52rem; }
+
+            .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+            .form-group { min-width: 0; }
+            .form-group label { line-height: 1.3; }
+            .form-group input, .form-group select { width: 100%; min-width: 0; font-size: 16px; }
+            .modal { padding: 10px; align-items: flex-start; overflow-y: auto; }
+            .modal-content { width: 100%; max-width: 560px; max-height: calc(100dvh - 20px); margin: auto; padding: 16px; }
+            .developer-footer { padding: 16px 10px; }
+        }
+
+        @media (max-width: 420px) {
+            body { padding: 5px; }
+            .card-header, .card-body { padding: 11px; }
+            .card-header h1 { font-size: 1.05rem; }
+            .pdf-btn, .tool-btn { font-size: 0.72rem; }
+            .time-box .value { font-size: 0.78rem; }
+            .stats-grid { gap: 6px; }
+            .stat-card { padding: 8px 4px; }
+            .stat-card .value { font-size: 0.92rem; }
+            .calendar-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            .calendar-nav select { min-height: 38px; }
+            .calendar-day { min-height: 50px; }
+            .form-grid { grid-template-columns: minmax(0, 1fr); }
         }
         
         .privacy-note { font-size: 0.7rem; color: var(--secondary); text-align: center; margin-top: 15px; padding-top: 15px; border-top: 1px solid var(--border); }
